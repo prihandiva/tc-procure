@@ -55,9 +55,14 @@ class Create extends Component
 
         $this->delivery_date = now()->format('Y-m-d');
 
-        if ($po_id) {
-            $this->purchase_order_id = $po_id;
-            $this->loadPoItems();
+        $requestedPoId = $po_id ?? (request()->filled('po_id') ? request()->integer('po_id') : null);
+
+        if ($requestedPoId) {
+            $po = PurchaseOrder::with('poItems.deliveryItems.delivery')->find($requestedPoId);
+            if ($po && $po->status === PoStatus::ACTIVE && $po->total_qty_remaining > 0) {
+                $this->purchase_order_id = $po->id;
+                $this->loadPoItems();
+            }
         }
     }
 
@@ -275,7 +280,7 @@ class Create extends Component
         $availablePos = PurchaseOrder::query()
             ->where('status', PoStatus::ACTIVE->value)
             ->when($user->isVendor(), fn ($q) => $q->where('vendor_id', $user->vendor_id))
-            ->with(['vendor', 'poItems'])
+            ->with(['vendor', 'poItems.deliveryItems.delivery'])
             ->latest('po_date')
             ->get()
             ->filter(fn ($p) => $p->total_qty_remaining > 0);

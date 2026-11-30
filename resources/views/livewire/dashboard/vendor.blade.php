@@ -21,17 +21,24 @@
             </div>
 
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+                @can('create', App\Models\Delivery::class)
                 <a href="{{ route('deliveries.create') }}" wire:navigate class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md shadow-emerald-600/30 transition transform active:scale-95 border border-emerald-400/30">
                     <flux:icon icon="plus" class="size-4" />
                     <span>Input Surat Jalan (DO)</span>
                 </a>
+                @endcan
+                @can('create', App\Models\Invoice::class)
                 <a href="{{ route('invoices.create') }}" wire:navigate class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-md border border-white/15 transition transform active:scale-95">
                     <flux:icon icon="document-plus" class="size-4" />
                     <span>Buat Tagihan (Invoice)</span>
                 </a>
+                @endcan
             </div>
         </div>
     </div>
+
+    {{-- Quick Jump Lookup --}}
+    <x-dashboard-quick-jump :quickSearch="$quickSearch" :quickJump="$quickJump" />
 
     {{-- Alert Siap Tagih (Uninvoiced Confirmed DOs) --}}
     @if ($uninvoicedCount > 0)
@@ -51,10 +58,12 @@
                     </div>
                 </div>
                 <div>
+                    @can('create', App\Models\Invoice::class)
                     <a href="{{ route('invoices.create') }}" wire:navigate class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition whitespace-nowrap">
                         <span>Buat Tagihan Sekarang</span>
                         <flux:icon icon="arrow-right" class="size-3.5" />
                     </a>
+                    @endcan
                 </div>
             </div>
         </div>
@@ -88,7 +97,7 @@
         </div>
 
         {{-- KPI 2: Siap Ditagihkan (DO) --}}
-        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-5 shadow-xs hover:shadow-md transition">
+        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 border-b-2 border-b-emerald-500 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between">
             <div class="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                 <span>Siap Ditagihkan (DO)</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/50">
@@ -101,15 +110,13 @@
                 </div>
                 <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">DO dibuat &amp; belum ditagih</p>
             </div>
-            <div class="mt-4">
-                <div class="h-1.5 w-full rounded-full bg-emerald-100 dark:bg-emerald-950/40 overflow-hidden">
-                    <div class="h-full bg-emerald-500 rounded-full" style="width: {{ $uninvoicedAmount > 0 ? 100 : 0 }}%"></div>
-                </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                <a href="{{ route('invoices.create') }}" wire:navigate class="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">Ajukan Tagihan &rarr;</a>
             </div>
         </div>
 
         {{-- KPI 3: Tagihan Dalam Proses --}}
-        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-5 shadow-xs hover:shadow-md transition">
+        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 border-b-2 border-b-indigo-500 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between">
             <div class="flex items-center justify-between text-xs font-semibold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
                 <span>Tagihan Dalam Proses</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/50">
@@ -122,15 +129,13 @@
                 </div>
                 <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Menunggu verifikasi &amp; pembayaran SPV</p>
             </div>
-            <div class="mt-4">
-                <div class="h-1.5 w-full rounded-full bg-indigo-100 dark:bg-indigo-950/40 overflow-hidden">
-                    <div class="h-full bg-indigo-600 rounded-full" style="width: 100%"></div>
-                </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                <a href="{{ route('invoices.index') }}" wire:navigate class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400">Pantau Tagihan &rarr;</a>
             </div>
         </div>
 
         {{-- KPI 4: Total Pembayaran Lunas --}}
-        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-5 shadow-xs hover:shadow-md transition">
+        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 border-b-2 border-b-slate-600 dark:border-b-zinc-500 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between">
             <div class="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
                 <span>Total Pembayaran Lunas</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
@@ -143,10 +148,8 @@
                 </div>
                 <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Telah dibayar oleh SPV</p>
             </div>
-            <div class="mt-4">
-                <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
-                    <div class="h-full bg-slate-700 dark:bg-zinc-400 rounded-full" style="width: 100%"></div>
-                </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                <a href="{{ route('invoices.index', ['status' => 'paid']) }}" wire:navigate class="text-[11px] font-bold text-slate-600 hover:text-slate-800 dark:text-zinc-300">Riwayat Lunas &rarr;</a>
             </div>
         </div>
     </div>
@@ -189,7 +192,12 @@
                         <tr class="hover:bg-slate-50/70 dark:hover:bg-zinc-800/40 transition">
                             <td class="px-5 py-4 font-bold text-slate-900 dark:text-white">
                                 <div class="flex items-center gap-2">
-                                    <span>{{ $po->po_number }}</span>
+                                    <a href="{{ route('purchase-orders.show', $po) }}" wire:navigate class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+                                        {{ $po->po_number }}
+                                    </a>
+                                    @if ($delivered === 0)
+                                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold">Baru</span>
+                                    @endif
                                     @if ($po->isNonPo())
                                         <flux:badge color="amber" size="xs">Non-PO</flux:badge>
                                     @endif
@@ -217,9 +225,11 @@
                             </td>
                             <td class="px-5 py-4 text-center">
                                 <div class="flex items-center justify-center gap-1.5">
+                                    @can('create', App\Models\Delivery::class)
                                     <a href="{{ route('deliveries.create', ['po_id' => $po->id]) }}" wire:navigate class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-2xs transition">
                                         Kirim DO
                                     </a>
+                                    @endcan
                                     <a href="{{ route('purchase-orders.show', $po) }}" wire:navigate class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-300 transition">
                                         Detail
                                     </a>
@@ -262,9 +272,10 @@
                     <div class="flex items-center justify-between p-4 hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                         <div class="space-y-1">
                             <div class="flex items-center gap-2">
-                                <span class="font-bold text-sm text-slate-900 dark:text-white">
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-mono font-bold text-slate-600 dark:text-zinc-300">#{{ $deliv->id }}</span>
+                                <a href="{{ route('deliveries.show', $deliv) }}" wire:navigate class="font-bold text-sm text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400 transition">
                                     {{ $deliv->delivery_code }}
-                                </span>
+                                </a>
                                 <flux:badge size="sm" :color="$deliv->status->color()">
                                     {{ $deliv->status->label() }}
                                 </flux:badge>
@@ -307,9 +318,10 @@
                     <div class="flex items-center justify-between p-4 hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                         <div class="space-y-1">
                             <div class="flex items-center gap-2">
-                                <span class="font-bold text-sm text-slate-900 dark:text-white">
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-mono font-bold text-slate-600 dark:text-zinc-300">#{{ $inv->id }}</span>
+                                <a href="{{ route('invoices.show', $inv) }}" wire:navigate class="font-bold text-sm text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400 transition">
                                     {{ $inv->invoice_number }}
-                                </span>
+                                </a>
                                 <flux:badge size="sm" :color="$inv->status->badgeColor()">
                                     {{ $inv->status->label() }}
                                 </flux:badge>

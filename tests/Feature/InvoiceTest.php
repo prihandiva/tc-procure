@@ -3,6 +3,7 @@
 use App\Enums\DeliveryStatus;
 use App\Enums\DocumentType;
 use App\Enums\InvoiceStatus;
+use App\Enums\PoStatus;
 use App\Livewire\Invoices\Create as InvoiceCreate;
 use App\Livewire\Invoices\Show as InvoiceShow;
 use App\Models\Delivery;
@@ -615,4 +616,41 @@ test('invoice create renders searchable po dropdown with po number and search in
         ->assertSee('Ketik nomor PO atau nama vendor...')
         ->assertSee('47158899')
         ->assertSee('CV Search Invoice');
+});
+
+test('invoice create preselects po dropdown and eligible items when navigated via po_id query string', function () {
+    $vendor = Vendor::factory()->create(['name' => 'CV Invoice Query AutoFill']);
+    $vendorUser = User::factory()->vendor($vendor->id)->create();
+
+    $po = PurchaseOrder::factory()->create([
+        'vendor_id' => $vendor->id,
+        'po_number' => '532167896',
+        'status' => PoStatus::ACTIVE,
+    ]);
+    $poItem = PoItem::factory()->create([
+        'purchase_order_id' => $po->id,
+        'item_name' => 'Snack Box Query',
+        'qty_ordered' => 10,
+        'unit_price' => 15000,
+    ]);
+    $deliv = Delivery::factory()->create([
+        'purchase_order_id' => $po->id,
+        'vendor_id' => $vendor->id,
+        'code' => '532167896',
+        'status' => DeliveryStatus::SUBMITTED,
+    ]);
+    $delivItem = DeliveryItem::factory()->create([
+        'delivery_id' => $deliv->id,
+        'po_item_id' => $poItem->id,
+        'qty_sent' => 10,
+        'is_invoiced' => false,
+    ]);
+
+    Livewire::actingAs($vendorUser)
+        ->withQueryParams(['po_id' => $po->id])
+        ->test(InvoiceCreate::class)
+        ->assertSet('purchase_order_id', $po->id)
+        ->assertSet('invoice_number', '532167896')
+        ->assertSet('selected_item_ids', [$delivItem->id])
+        ->assertSee('Snack Box Query');
 });

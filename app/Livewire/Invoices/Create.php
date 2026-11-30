@@ -51,8 +51,10 @@ class Create extends Component
 
         $this->invoice_date = now()->format('Y-m-d');
 
-        if ($po_id) {
-            $this->purchase_order_id = $po_id;
+        $requestedPoId = $po_id ?? (request()->filled('po_id') ? request()->integer('po_id') : null);
+
+        if ($requestedPoId) {
+            $this->purchase_order_id = $requestedPoId;
             $this->loadEligibleDeliveryItems();
         }
     }

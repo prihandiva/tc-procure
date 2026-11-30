@@ -442,3 +442,27 @@ test('delivery create renders searchable po dropdown with po number and search i
         ->assertSee('47159999')
         ->assertSee('CV Search Catering');
 });
+
+test('delivery create preselects po dropdown and items when navigated via po_id query string', function () {
+    $vendor = Vendor::factory()->create(['name' => 'CV Query AutoFill']);
+    $vendorUser = User::factory()->vendor($vendor->id)->create();
+
+    $po = PurchaseOrder::factory()->create([
+        'vendor_id' => $vendor->id,
+        'po_number' => '23578989696',
+        'status' => PoStatus::ACTIVE,
+    ]);
+    PoItem::factory()->create([
+        'purchase_order_id' => $po->id,
+        'item_name' => 'Nasi Box Pelatihan',
+        'qty_ordered' => 90,
+    ]);
+
+    Livewire::actingAs($vendorUser)
+        ->withQueryParams(['po_id' => $po->id])
+        ->test(DeliveryCreate::class)
+        ->assertSet('purchase_order_id', $po->id)
+        ->assertSet('code', '23578989696')
+        ->assertCount('items', 1)
+        ->assertSee('Nasi Box Pelatihan');
+});

@@ -64,7 +64,8 @@
         </div>
     @endif
 
-    <!-- Card Daftar PO Siap Dibuatkan DO -->
+    <!-- Card Daftar PO Siap Dibuatkan DO (hanya Vendor) -->
+    @can('create', App\Models\Delivery::class)
     @if ($readyForDeliveryPos->isNotEmpty())
         <div x-data="{ showAll: false }" class="rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/50 p-4 shadow-xs space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -125,6 +126,7 @@
             </div>
         </div>
     @endif
+    @endcan
 
     <!-- Filter & Search -->
     <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 shadow-xs">

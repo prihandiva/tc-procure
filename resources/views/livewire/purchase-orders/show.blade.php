@@ -83,49 +83,71 @@
         </div>
     @endif
 
-    <!-- Metric Cards: Status Kuantitas & Keuangan (Executive 7 Metrics Grid) -->
+    <!-- Metric Cards: Status Nominal & Keuangan (Executive 7 Metrics Grid) -->
+    @php
+        $orderedAmount = (int) $purchaseOrder->total_amount_ordered;
+        $deliveredAmount = (int) $purchaseOrder->total_amount_delivered;
+        $remainingAmount = (int) $purchaseOrder->total_amount_remaining;
+        $deliveredPct = $orderedAmount > 0 ? min(100, round(($deliveredAmount / $orderedAmount) * 100, 1)) : 0;
+        $remainingPct = $orderedAmount > 0 ? max(0, min(100, round(($remainingAmount / $orderedAmount) * 100, 1))) : 0;
+    @endphp
     <div class="space-y-3">
-        <!-- Row A: Kuota & Pemenuhan Fisik Barang -->
+        <!-- Row A: Ringkasan Nilai Kuota & Pemenuhan -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <!-- 1. Dipesan (Kontrak PO) -->
+            <!-- 1. Plafon Dipesan (Kontrak PO) -->
             <div class="rounded-2xl bg-white dark:bg-zinc-900 p-4 border border-slate-200/80 dark:border-zinc-800 shadow-xs">
                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
                     <span>1. Plafon Dipesan</span>
-                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300 text-[10px]">Kontrak</span>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300 text-[10px]">
+                        {{ $purchaseOrder->poItems->count() }} Item
+                    </span>
                 </div>
-                <div class="text-xl font-black text-slate-900 dark:text-white mt-2">
-                    {{ number_format($purchaseOrder->total_qty_ordered, 0, ',', '.') }} <span class="text-xs font-normal text-slate-400">Porsi</span>
+                <div class="text-xl font-black text-slate-900 dark:text-white mt-2 truncate">
+                    Rp {{ number_format($orderedAmount, 0, ',', '.') }}
                 </div>
-                <div class="text-xs text-indigo-600 dark:text-indigo-400 font-bold mt-1">
-                    Rp {{ number_format($purchaseOrder->total_amount_ordered, 0, ',', '.') }}
+                <div class="mt-3 space-y-1">
+                    <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                        <div class="h-full bg-indigo-600 dark:bg-indigo-400 rounded-full" style="width: 100%"></div>
+                    </div>
+                    <div class="text-[10px] text-slate-400">Total nilai kontrak PO</div>
                 </div>
             </div>
 
-            <!-- 2. Terkirim (Realisasi DO) -->
+            <!-- 2. Diterima Fisik (Realisasi DO) -->
             <div class="rounded-2xl bg-white dark:bg-zinc-900 p-4 border border-emerald-200/80 dark:border-emerald-900/40 shadow-xs">
                 <div class="flex items-center justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                     <span>2. Diterima Fisik</span>
-                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px]">Realisasi</span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px]">
+                        {{ $deliveredPct }}%
+                    </span>
                 </div>
-                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
-                    {{ number_format($purchaseOrder->total_qty_delivered, 0, ',', '.') }} <span class="text-xs font-normal text-emerald-500">Porsi</span>
+                <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-2 truncate">
+                    Rp {{ number_format($deliveredAmount, 0, ',', '.') }}
                 </div>
-                <div class="text-xs text-emerald-700 dark:text-emerald-300 font-bold mt-1">
-                    Rp {{ number_format($purchaseOrder->total_amount_delivered, 0, ',', '.') }}
+                <div class="mt-3 space-y-1">
+                    <div class="h-1.5 w-full rounded-full bg-emerald-100 dark:bg-emerald-950/40 overflow-hidden">
+                        <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: {{ $deliveredPct }}%"></div>
+                    </div>
+                    <div class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80">Realisasi penerimaan DO terkonfirmasi</div>
                 </div>
             </div>
 
-            <!-- 3. Sisa Belum Kirim -->
+            <!-- 3. Sisa Kuota Kirim -->
             <div class="rounded-2xl bg-white dark:bg-zinc-900 p-4 border border-amber-200/80 dark:border-amber-900/40 shadow-xs">
                 <div class="flex items-center justify-between text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                     <span>3. Sisa Kuota Kirim</span>
-                    <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 text-[10px]">Tersedia</span>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 text-[10px]">
+                        {{ $remainingPct }}%
+                    </span>
                 </div>
-                <div class="text-xl font-black text-amber-600 dark:text-amber-400 mt-2">
-                    {{ number_format($purchaseOrder->total_qty_remaining, 0, ',', '.') }} <span class="text-xs font-normal text-amber-500">Porsi</span>
+                <div class="text-xl font-black text-amber-600 dark:text-amber-400 mt-2 truncate">
+                    Rp {{ number_format($remainingAmount, 0, ',', '.') }}
                 </div>
-                <div class="text-xs text-amber-700 dark:text-amber-300 font-bold mt-1">
-                    Rp {{ number_format($purchaseOrder->total_amount_remaining, 0, ',', '.') }}
+                <div class="mt-3 space-y-1">
+                    <div class="h-1.5 w-full rounded-full bg-amber-100 dark:bg-amber-950/40 overflow-hidden">
+                        <div class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: {{ $remainingPct }}%"></div>
+                    </div>
+                    <div class="text-[10px] text-amber-600/80 dark:text-amber-400/80">Sisa plafon yang dapat dikirim</div>
                 </div>
             </div>
         </div>

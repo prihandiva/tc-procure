@@ -23,12 +23,7 @@ class DeliveryPolicy
 
     public function create(User $user): bool
     {
-        // Vendor or SPV/Superadmin can create a delivery
-        if ($user->isVendor()) {
-            return ! empty($user->vendor_id);
-        }
-
-        return $user->isSuperAdmin() || $user->isSpv();
+        return $user->isVendor() && ! empty($user->vendor_id);
     }
 
     public function confirm(User $user, Delivery $delivery): bool

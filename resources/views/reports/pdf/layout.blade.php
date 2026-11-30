@@ -166,7 +166,7 @@
             <td>
                 <div>Diverifikasi:</div>
                 <div class="signature-line">Tim TC</div>
-                <div class="text-muted">Supervisor Pengadaan</div>
+                <div class="text-muted">Staf Training Center</div>
             </td>
             <td>
                 <div>Mengetahui:</div>

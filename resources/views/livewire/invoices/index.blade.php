@@ -64,7 +64,8 @@
         </div>
     @endif
 
-    <!-- Card Daftar DO Terkonfirmasi Siap Dibuatkan Invoice -->
+    <!-- Card Daftar DO Terkonfirmasi Siap Dibuatkan Invoice (Vendor only) -->
+    @can('create', App\Models\Invoice::class)
     @if ($readyForInvoicingPos->isNotEmpty())
         <div x-data="{ showAll: false }" class="rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/80 dark:border-indigo-900/50 p-4 shadow-xs space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -127,6 +128,7 @@
             </div>
         </div>
     @endif
+    @endcan
 
     <!-- Filter & Search -->
     <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 shadow-xs">

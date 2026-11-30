@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Services\VendorBalanceService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -20,34 +21,63 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class Dashboard extends Component
 {
+    public string $quickSearch = '';
+
     public function render(): View
     {
         /** @var User $user */
         $user = Auth::user();
+        $quickJump = $this->buildQuickJumpResults($this->quickSearch);
 
         if ($user->isVendor()) {
-            return $this->renderVendorDashboard($user);
+            return $this->renderVendorDashboard($user, $quickJump);
         }
 
-        return $this->renderSpvDashboard();
+        return $this->renderSpvDashboard($quickJump);
     }
 
-    private function renderSpvDashboard(): View
+    /**
+     * @param  array{pos: Collection<int, PurchaseOrder>, deliveries: Collection<int, Delivery>, invoices: Collection<int, Invoice>}  $quickJump
+     */
+    private function renderSpvDashboard(array $quickJump): View
     {
-        // 1. Alert Metrics
+        // 1. Alert Metrics & Direct Action Shortcuts
+        $pendingDeliveries = Delivery::with(['vendor', 'purchaseOrder'])
+            ->where('status', DeliveryStatus::SUBMITTED)
+            ->latest('delivery_date')
+            ->latest('id')
+            ->take(4)
+            ->get();
         $pendingDeliveriesCount = Delivery::where('status', DeliveryStatus::SUBMITTED)->count();
+
+        $pendingInvoices = Invoice::with(['vendor', 'purchaseOrder', 'invoiceLines.deliveryItem.delivery'])
+            ->where('status', InvoiceStatus::SUBMITTED)
+            ->latest('invoice_date')
+            ->latest('id')
+            ->take(4)
+            ->get();
         $pendingInvoicesCount = Invoice::where('status', InvoiceStatus::SUBMITTED)->count();
+
+        $readyPaymentInvoices = Invoice::with(['vendor', 'purchaseOrder'])
+            ->whereIn('status', [InvoiceStatus::APPROVED, InvoiceStatus::IN_PAYMENT])
+            ->latest('invoice_date')
+            ->latest('id')
+            ->take(4)
+            ->get();
         $unpaidInvoicesCount = Invoice::whereIn('status', [
             InvoiceStatus::SUBMITTED,
             InvoiceStatus::APPROVED,
             InvoiceStatus::IN_PAYMENT,
         ])->count();
 
-        // 2. PO Metrics
+        // 2. PO Metrics & Newest Active PO Shortcuts
         $activePos = PurchaseOrder::where('status', PoStatus::ACTIVE)
             ->with(['poItems.deliveryItems.delivery', 'vendor'])
+            ->latest('po_date')
+            ->latest('id')
             ->get();
         $activePoCount = $activePos->count();
+        $recentActivePos = $activePos->take(5)->values();
         $totalPoValue = (int) $activePos->sum(fn ($po) => (int) $po->total_amount);
 
         // Delivered and Remaining Calculations
@@ -84,10 +114,14 @@ class Dashboard extends Component
             ->get();
 
         return view('livewire.dashboard.spv', [
+            'pendingDeliveries' => $pendingDeliveries,
             'pendingDeliveriesCount' => $pendingDeliveriesCount,
+            'pendingInvoices' => $pendingInvoices,
             'pendingInvoicesCount' => $pendingInvoicesCount,
+            'readyPaymentInvoices' => $readyPaymentInvoices,
             'unpaidInvoicesCount' => $unpaidInvoicesCount,
             'activePoCount' => $activePoCount,
+            'recentActivePos' => $recentActivePos,
             'totalPoValue' => $totalPoValue,
             'totalDeliveredValue' => $totalDeliveredValue,
             'totalRemainingValue' => $totalRemainingValue,
@@ -95,18 +129,24 @@ class Dashboard extends Component
             'vendorSummaries' => $vendors,
             'recentDeliveries' => $recentDeliveries,
             'recentInvoices' => $recentInvoices,
+            'quickJump' => $quickJump,
         ]);
     }
 
-    private function renderVendorDashboard(User $user): View
+    /**
+     * @param  array{pos: Collection<int, PurchaseOrder>, deliveries: Collection<int, Delivery>, invoices: Collection<int, Invoice>}  $quickJump
+     */
+    private function renderVendorDashboard(User $user, array $quickJump): View
     {
         $vendorId = $user->vendor_id;
         $vendor = Vendor::find($vendorId);
 
-        // 1. Active POs
+        // 1. Active POs (newest first so newly issued POs appear on top)
         $activePos = PurchaseOrder::where('vendor_id', $vendorId)
             ->where('status', PoStatus::ACTIVE)
             ->with('poItems.deliveryItems.delivery')
+            ->latest('po_date')
+            ->latest('id')
             ->get();
 
         $totalPoValue = (int) $activePos->sum(fn ($po) => (int) $po->total_amount);
@@ -173,6 +213,71 @@ class Dashboard extends Component
             'paidAmount' => $paidAmount,
             'recentDeliveries' => $recentDeliveries,
             'recentInvoices' => $recentInvoices,
+            'quickJump' => $quickJump,
         ]);
+    }
+
+    /**
+     * Quick lookup across active PO, DO, and Invoice records (automatically vendor-scoped via BelongsToVendor).
+     *
+     * @return array{pos: Collection<int, PurchaseOrder>, deliveries: Collection<int, Delivery>, invoices: Collection<int, Invoice>}
+     */
+    private function buildQuickJumpResults(string $search): array
+    {
+        $term = trim($search);
+
+        if ($term === '') {
+            return [
+                'pos' => collect(),
+                'deliveries' => collect(),
+                'invoices' => collect(),
+            ];
+        }
+
+        $numericId = ltrim($term, '#');
+        $isNumeric = ctype_digit($numericId);
+
+        $pos = PurchaseOrder::query()
+            ->with('vendor')
+            ->where(function ($q) use ($term, $numericId, $isNumeric): void {
+                $q->where('po_number', 'like', "%{$term}%");
+                if ($isNumeric) {
+                    $q->orWhere('id', (int) $numericId);
+                }
+            })
+            ->latest('id')
+            ->take(4)
+            ->get();
+
+        $deliveries = Delivery::query()
+            ->with(['vendor', 'purchaseOrder'])
+            ->where(function ($q) use ($term, $numericId, $isNumeric): void {
+                $q->where('code', 'like', "%{$term}%")
+                    ->orWhere('vendor_do_number', 'like', "%{$term}%");
+                if ($isNumeric) {
+                    $q->orWhere('id', (int) $numericId);
+                }
+            })
+            ->latest('id')
+            ->take(4)
+            ->get();
+
+        $invoices = Invoice::query()
+            ->with(['vendor', 'purchaseOrder'])
+            ->where(function ($q) use ($term, $numericId, $isNumeric): void {
+                $q->where('invoice_number', 'like', "%{$term}%");
+                if ($isNumeric) {
+                    $q->orWhere('id', (int) $numericId);
+                }
+            })
+            ->latest('id')
+            ->take(4)
+            ->get();
+
+        return [
+            'pos' => $pos,
+            'deliveries' => $deliveries,
+            'invoices' => $invoices,
+        ];
     }
 }
