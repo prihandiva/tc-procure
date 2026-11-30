@@ -2,8 +2,6 @@
 
 namespace App\Traits;
 
-use App\Models\User;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
 
 trait HasAuditTrail
@@ -24,15 +22,5 @@ trait HasAuditTrail
                 $model->updated_by = Auth::id();
             }
         });
-    }
-
-    public function creator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
-    }
-
-    public function updater(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'updated_by');
     }
 }

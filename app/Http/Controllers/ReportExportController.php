@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\ReportExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 class ReportExportController extends Controller
 {
@@ -15,7 +17,7 @@ class ReportExportController extends Controller
     /**
      * Handle export request for Excel or PDF
      */
-    public function export(Request $request)
+    public function export(Request $request): Response
     {
         $validated = $request->validate([
             'report_type' => 'required|string|in:po,deliveries,invoices,postings,vendor_balances',
@@ -27,6 +29,7 @@ class ReportExportController extends Controller
             'inline' => 'nullable|boolean',
         ]);
 
+        /** @var User $user */
         $user = Auth::user();
         $reportType = $validated['report_type'];
         $format = $validated['format'];

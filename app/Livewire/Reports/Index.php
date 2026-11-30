@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\Vendor;
 use App\Services\ReportExportService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -91,7 +92,7 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public function render(ReportExportService $exportService)
+    public function render(ReportExportService $exportService): View
     {
         $user = Auth::user();
         $isVendor = $user->isVendor();
@@ -107,23 +108,31 @@ class Index extends Component
             'status' => $this->status,
         ];
 
-        // Overall summary statistics (Strictly scoped by VendorScope if vendor; single eager query per model)
+        // Overall summary statistics (Strictly scoped by VendorScope if vendor; SQL aggregation for invoices)
         $activePos = PurchaseOrder::where('status', PoStatus::ACTIVE)
             ->with('poItems.deliveryItems.delivery')
             ->get();
 
-        $validInvoices = Invoice::whereIn('status', [
-            InvoiceStatus::SUBMITTED,
-            InvoiceStatus::APPROVED,
-            InvoiceStatus::IN_PAYMENT,
-            InvoiceStatus::PAID,
-        ])->get();
+        $validInvoiceQuery = Invoice::whereIn('status', [
+            InvoiceStatus::SUBMITTED->value,
+            InvoiceStatus::APPROVED->value,
+            InvoiceStatus::IN_PAYMENT->value,
+            InvoiceStatus::PAID->value,
+        ]);
+
+        $totalInvoicedValue = (int) (clone $validInvoiceQuery)->sum('total_amount');
+        $totalPaidValue = (int) (clone $validInvoiceQuery)
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN paid_amount > 0 THEN paid_amount WHEN status = ? THEN total_amount ELSE 0 END), 0) as paid_sum',
+                [InvoiceStatus::PAID->value]
+            )
+            ->value('paid_sum');
 
         $stats = [
             'total_po_value' => (int) $activePos->sum(fn ($p) => (int) $p->total_amount),
             'total_delivered_value' => (int) $activePos->sum(fn ($p) => (int) $p->total_amount_delivered),
-            'total_invoiced_value' => (int) $validInvoices->sum(fn (Invoice $i) => (int) $i->total_amount),
-            'total_paid_value' => (int) $validInvoices->sum(fn (Invoice $i) => $i->effective_paid_amount),
+            'total_invoiced_value' => $totalInvoicedValue,
+            'total_paid_value' => $totalPaidValue,
         ];
 
         // Query preview dataset and paginate for responsive web rendering

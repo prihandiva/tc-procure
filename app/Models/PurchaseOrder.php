@@ -9,6 +9,7 @@ use App\Enums\PoType;
 use App\Traits\BelongsToVendor;
 use App\Traits\HasAuditTrail;
 use Carbon\CarbonInterface;
+use Database\Factories\PurchaseOrderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,10 +26,22 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $notes
  * @property-read Vendor|null $vendor
  * @property-read int $total_amount
+ * @property-read int $total_amount_ordered
  * @property-read int $total_amount_delivered
+ * @property-read int $total_amount_remaining
+ * @property-read int $total_amount_invoiced
+ * @property-read int $total_amount_uninvoiced
+ * @property-read int $total_amount_paid
+ * @property-read int $total_amount_unpaid
+ * @property-read float $total_qty_ordered
+ * @property-read float $total_qty_delivered
+ * @property-read float $total_qty_remaining
+ * @property-read bool $is_delivery_completed
+ * @property-read bool $is_paid_in_full
  */
 class PurchaseOrder extends Model
 {
+    /** @use HasFactory<PurchaseOrderFactory> */
     use BelongsToVendor, HasAuditTrail, HasFactory, SoftDeletes;
 
     protected $fillable = [
@@ -51,21 +64,33 @@ class PurchaseOrder extends Model
         ];
     }
 
+    /**
+     * @return HasMany<PoItem, $this>
+     */
     public function poItems(): HasMany
     {
         return $this->hasMany(PoItem::class);
     }
 
+    /**
+     * @return HasMany<Delivery, $this>
+     */
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
     }
 
+    /**
+     * @return HasMany<Invoice, $this>
+     */
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
     }
 
+    /**
+     * @return MorphMany<Document, $this>
+     */
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');

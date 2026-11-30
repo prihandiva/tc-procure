@@ -5,6 +5,7 @@ namespace App\Livewire\PurchaseOrders;
 use App\Enums\DocumentType;
 use App\Enums\PoStatus;
 use App\Enums\PoType;
+use App\Livewire\Concerns\ManagesPurchaseOrderItems;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\Item;
@@ -12,18 +13,20 @@ use App\Models\PoItem;
 use App\Models\PurchaseOrder;
 use App\Models\Vendor;
 use App\Services\TransactionEmailService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\Features\SupportRedirects\Redirector;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 class Create extends Component
 {
-    use WithFileUploads;
+    use ManagesPurchaseOrderItems, WithFileUploads;
 
     public string $po_number = '';
 
@@ -35,22 +38,7 @@ class Create extends Component
 
     public string $notes = '';
 
-    public $document_file = null;
-
-    /**
-     * @var array<int, array{_key?: string, item_id: int|null, item_name: string, unit: string, qty_ordered: float|int|string, unit_price: int|string, subtotal: int}>
-     */
-    public array $items = [];
-
-    /**
-     * Tracks rows whose fields were edited manually in the current request batch
-     * so deferred catalog item_id updates never overwrite custom user edits.
-     */
-    protected array $manuallyEditedNameRows = [];
-
-    protected array $manuallyEditedUnitRows = [];
-
-    protected array $manuallyEditedPriceRows = [];
+    public mixed $document_file = null;
 
     public function mount(): void
     {
@@ -60,88 +48,9 @@ class Create extends Component
         $this->addItem();
     }
 
-    public function addItem(): void
-    {
-        $this->items[] = [
-            '_key' => Str::random(8),
-            'item_id' => null,
-            'item_name' => '',
-            'unit' => 'pc',
-            'qty_ordered' => 1,
-            'unit_price' => 0,
-            'subtotal' => 0,
-        ];
-    }
-
-    public function removeItem(int $index): void
-    {
-        if (count($this->items) > 1) {
-            unset($this->items[$index]);
-            $this->items = array_values($this->items);
-        }
-    }
-
-    public function updatingItems($value, $key): void
-    {
-        $parts = explode('.', (string) $key);
-        if (count($parts) === 2) {
-            $index = (int) $parts[0];
-            $field = $parts[1];
-
-            if ($field === 'item_name') {
-                $this->manuallyEditedNameRows[$index] = true;
-            } elseif ($field === 'unit') {
-                $this->manuallyEditedUnitRows[$index] = true;
-            } elseif ($field === 'unit_price') {
-                $this->manuallyEditedPriceRows[$index] = true;
-            }
-        }
-    }
-
-    public function updatedItems($value, $key): void
-    {
-        // Example key: "0.item_id", "0.qty_ordered", "0.unit_price"
-        $parts = explode('.', (string) $key);
-        if (count($parts) === 2) {
-            $index = (int) $parts[0];
-            $field = $parts[1];
-
-            if (! isset($this->items[$index])) {
-                return;
-            }
-
-            if ($field === 'item_id' && ! empty($value)) {
-                $masterItem = Item::find($value);
-                if ($masterItem) {
-                    if (empty($this->manuallyEditedNameRows[$index])) {
-                        $this->items[$index]['item_name'] = $masterItem->name;
-                    }
-                    if (empty($this->manuallyEditedUnitRows[$index])) {
-                        $this->items[$index]['unit'] = $masterItem->unit;
-                    }
-                    if (empty($this->manuallyEditedPriceRows[$index])) {
-                        $this->items[$index]['unit_price'] = (int) ($masterItem->default_price ?? 0);
-                    }
-                }
-            }
-
-            // Recalculate subtotal for this item
-            $qty = is_numeric($this->items[$index]['qty_ordered'] ?? null) ? (float) $this->items[$index]['qty_ordered'] : 0;
-            $price = is_numeric($this->items[$index]['unit_price'] ?? null) ? (int) $this->items[$index]['unit_price'] : 0;
-            $this->items[$index]['subtotal'] = (int) round($qty * $price);
-        }
-    }
-
-    public function getTotalAmountProperty(): int
-    {
-        return (int) collect($this->items)->sum(function ($item) {
-            $qty = is_numeric($item['qty_ordered'] ?? null) ? (float) $item['qty_ordered'] : 0;
-            $price = is_numeric($item['unit_price'] ?? null) ? (int) $item['unit_price'] : 0;
-
-            return (int) round($qty * $price);
-        });
-    }
-
+    /**
+     * @return array<string, mixed>
+     */
     protected function rules(): array
     {
         return [
@@ -159,6 +68,9 @@ class Create extends Component
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function messages(): array
     {
         return [
@@ -179,7 +91,7 @@ class Create extends Component
         ];
     }
 
-    public function save()
+    public function save(): RedirectResponse|Redirector
     {
         Gate::authorize('create', PurchaseOrder::class);
         $this->validate();
@@ -242,7 +154,7 @@ class Create extends Component
         return redirect()->route('purchase-orders.show', $po);
     }
 
-    public function render()
+    public function render(): View
     {
         $vendors = Vendor::active()->orderBy('name')->get();
         $masterItems = Item::active()->orderBy('name')->get();

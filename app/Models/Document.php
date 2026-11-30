@@ -3,14 +3,27 @@
 namespace App\Models;
 
 use App\Enums\DocumentType;
+use Database\Factories\DocumentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property string $documentable_type
+ * @property int $documentable_id
+ * @property DocumentType $type
+ * @property string $path
+ * @property string $original_name
+ * @property string|null $mime
+ * @property int $size
+ * @property int|null $uploaded_by
+ */
 class Document extends Model
 {
+    /** @use HasFactory<DocumentFactory> */
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
@@ -32,11 +45,17 @@ class Document extends Model
         ];
     }
 
+    /**
+     * @return MorphTo<Model, $this>
+     */
     public function documentable(): MorphTo
     {
         return $this->morphTo();
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
@@ -59,11 +78,5 @@ class Document extends Model
     {
         return str_starts_with($this->mime ?? '', 'image/')
             || in_array(strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp', 'gif']);
-    }
-
-    public function isPdf(): bool
-    {
-        return ($this->mime === 'application/pdf')
-            || strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION)) === 'pdf';
     }
 }

@@ -8,6 +8,8 @@ use App\Models\Invoice;
 use App\Models\PaymentRequest;
 use App\Models\PaymentRequestStageLog;
 use App\Models\PaymentStage;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -15,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportRedirects\Redirector;
 
 #[Layout('layouts.app')]
 class Create extends Component
@@ -92,6 +95,9 @@ class Create extends Component
         return (int) Invoice::whereIn('id', $this->selected_invoice_ids)->sum('total_amount');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function rules(): array
     {
         return [
@@ -103,6 +109,9 @@ class Create extends Component
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function messages(): array
     {
         return [
@@ -113,7 +122,7 @@ class Create extends Component
         ];
     }
 
-    public function save()
+    public function save(): RedirectResponse|Redirector
     {
         Gate::authorize('create', PaymentRequest::class);
         $this->number = trim($this->number);
@@ -169,7 +178,7 @@ class Create extends Component
         });
     }
 
-    public function render()
+    public function render(): View
     {
         $stages = PaymentStage::active()->ordered()->get();
 

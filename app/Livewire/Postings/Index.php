@@ -3,7 +3,7 @@
 namespace App\Livewire\Postings;
 
 use App\Models\Posting;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -35,34 +35,10 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public function render()
+    public function render(): View
     {
         Gate::authorize('viewAny', Posting::class);
 
-        $user = Auth::user();
-
-        $postings = Posting::query()
-            ->with(['paymentRequests.invoices.vendor', 'documents'])
-            ->when($user->isVendor(), function ($query) use ($user) {
-                $query->whereHas('paymentRequests.invoices', fn ($q) => $q->where('vendor_id', $user->vendor_id));
-            })
-            ->when($this->search, function ($query) {
-                $query->where(function ($q) {
-                    $q->where('document_number', 'like', "%{$this->search}%")
-                        ->orWhere('notes', 'like', "%{$this->search}%")
-                        ->orWhereHas('paymentRequests', fn ($pr) => $pr->where('number', 'like', "%{$this->search}%"));
-                });
-            })
-            ->when($this->date_from, fn ($q) => $q->whereDate('posting_date', '>=', $this->date_from))
-            ->when($this->date_to, fn ($q) => $q->whereDate('posting_date', '<=', $this->date_to))
-            ->latest('posting_date')
-            ->latest('id')
-            ->paginate(12);
-
-        return view('livewire.postings.index', [
-            'postings' => $postings,
-            'isSpv' => $user->isSuperAdmin() || $user->isSpv(),
-            'isVendor' => $user->isVendor(),
-        ]);
+        return view('livewire.postings.index');
     }
 }

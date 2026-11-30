@@ -241,7 +241,7 @@
                     </div>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Validasi 3-Way Match</h3>
                     <p class="text-xs text-slate-600 dark:text-zinc-400 mt-2 leading-relaxed">
-                        Sistem mengaudit kesesuaian nilai 3 berkas: <strong>PO Acuan</strong> vs <strong>DO Pengiriman</strong> vs <strong>Invoice Vendor</strong> (toleransi pembulatan $\le$ Rp 1.000). Jika cocok, Tim TC menyetujui tagihan.
+                        Sistem mengaudit Anti Double-Billing, harga kontrak PO, dan kesesuaian kuantitas DO. Persetujuan &amp; pembayaran invoice baru dapat dilakukan setelah seluruh DO terkait terverifikasi fisik oleh Tim TC.
                     </p>
                     <div class="mt-4 pt-3 border-t border-slate-200/80 dark:border-zinc-700/60 flex items-center justify-between text-[11px]">
                         <span class="text-slate-500">Output:</span>
@@ -259,7 +259,7 @@
                     </div>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Pembayaran Invoice oleh SPV</h3>
                     <p class="text-xs text-slate-600 dark:text-zinc-400 mt-2 leading-relaxed">
-                        SPV membayarkan sejumlah nominal tagihan invoice (penuh atau bertahap) beserta bukti transfer opsional. Email notifikasi pembayaran otomatis dikirim ke Vendor. (Fitur PR &amp; SAP Posting: <em>maybe soon to be develop</em>).
+                        SPV mencatat pembayaran (penuh atau bertahap) beserta No. Dokumen SAP / referensi dan bukti transfer opsional. Ketika seluruh kiriman &amp; tagihan PO lunas, status PO otomatis menjadi <strong>Selesai</strong>.
                     </p>
                     <div class="mt-4 pt-3 border-t border-slate-200/80 dark:border-zinc-700/60 flex items-center justify-between text-[11px]">
                         <span class="text-slate-500">Output:</span>
@@ -356,7 +356,7 @@
                 <ul class="text-xs text-slate-600 dark:text-zinc-400 space-y-1.5 list-disc pl-5">
                     <li><strong>Term of Payment (TOP):</strong> Standar waktu pembayaran adalah <strong>14 hari kalender</strong> sejak tanggal pengajuan invoice oleh vendor.</li>
                     <li><strong>Indikator Overdue Otomatis:</strong> Jika tagihan yang belum lunas melewati tanggal jatuh tempo, sistem otomatis menampilkan lencana peringatan merah <span class="px-2 py-0.5 rounded font-bold bg-rose-100 text-rose-700 text-[10px]">⚠️ Overdue (X hari)</span> di daftar invoice.</li>
-                    <li><strong>Tindakan Prioritas:</strong> Tagihan yang berstatus Overdue diprioritaskan oleh Tim TC untuk segera diterbitkan lembar Payment Request (PR) ke Finance.</li>
+                    <li><strong>Tindakan Prioritas:</strong> Tagihan yang berstatus Overdue mendapat pengingat harian otomatis ke SPV agar segera diproses pembayarannya.</li>
                 </ul>
             </div>
         </div>
@@ -509,9 +509,9 @@
                 </div>
                 <div class="space-y-2 text-xs sm:text-sm text-slate-600 dark:text-zinc-400 pl-10">
                     <p>1. Buka detail tagihan pada menu <strong>Tagihan (Invoice)</strong> lalu klik tombol <strong>Bayar Invoice Sekarang</strong>.</p>
-                    <p>2. Masukkan nominal pembayaran (bisa langsung penuh sesuai sisa tagihan atau sebagian/bertahap), tanggal bayar, catatan, dan bukti transfer (opsional).</p>
-                    <p>3. Klik <strong>Simpan Pembayaran</strong>. Jika nominal lunas, status invoice otomatis menjadi <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Lunas (Paid)</span> dan email notifikasi terkirim ke Vendor.</p>
-                    <p class="text-xs italic text-amber-600 dark:text-amber-400">Catatan: Modul Payment Request (PR), Dokumen Posting SAP, dan Tahapan Pembayaran saat ini dinonaktifkan (maybe soon to be develop).</p>
+                    <p>2. Masukkan nominal pembayaran (bisa langsung penuh sesuai sisa tagihan atau sebagian/bertahap), tanggal bayar, <strong>No. Dokumen SAP / Referensi</strong> (opsional), catatan, dan bukti transfer (opsional).</p>
+                    <p>3. Klik <strong>Simpan Pembayaran</strong>. Jika nominal lunas, status invoice otomatis menjadi <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Lunas (Paid)</span>, PO yang telah lengkap otomatis menjadi <strong>Selesai</strong>, dan email notifikasi terkirim ke Vendor.</p>
+                    <p class="text-xs italic text-amber-600 dark:text-amber-400">Catatan: Modul Payment Request (PR), Dokumen Posting SAP, dan Tahapan Pembayaran terpisah saat ini dinonaktifkan (maybe soon to be develop).</p>
                 </div>
             </div>
         </div>
@@ -591,11 +591,10 @@
                         <strong>✅ Syarat Mutlak Tagihan:</strong> Anda cukup membuat Surat Jalan (DO) terlebih dahulu (status Menunggu Konfirmasi atau Terkonfirmasi Tim TC). DO yang berstatus Ditolak tidak dapat ditagihkan.
                     </div>
                     <p>1. Buka menu <strong>Tagihan (Invoice)</strong> lalu klik tombol <strong>+ Ajukan Tagihan Baru</strong>.</p>
-                    <p>2. Centang item-item Surat Jalan yang sudah terkonfirmasi yang ingin Anda tagihkan.</p>
-                    <p>3. Masukkan <strong>Nomor Invoice Resmi Vendor</strong> (contoh: <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 font-mono text-emerald-600">INV-2026-0042</code>) dan tanggal invoice.</p>
+                    <p>2. Centang item-item Surat Jalan yang ingin Anda tagihkan. Nomor invoice otomatis terisi mengikuti Nomor PO acuan (boleh sama untuk tagihan bertahap dari PO yang sama; identitas unik dikelola pada ID sistem).</p>
+                    <p>3. Pastikan tanggal invoice sesuai dan unggah foto atau file PDF berkas kwitansi / faktur tagihan resmi vendor.</p>
                     <p>4. <strong>Jatuh Tempo Pembayaran:</strong> Sistem menerapkan standar Term of Payment (TOP) <strong>14 hari kalender</strong> sejak invoice diajukan.</p>
-                    <p>5. Unggah foto atau file PDF berkas kwitansi / faktur tagihan resmi vendor.</p>
-                    <p>6. Klik <strong>Kirim Tagihan</strong>. Tagihan akan masuk ke antrean verifikasi 3-way match Tim TC.</p>
+                    <p>5. Klik <strong>Kirim Tagihan</strong>. Tim TC akan memverifikasi fisik DO terkait terlebih dahulu sebelum menyetujui &amp; membayarkan tagihan.</p>
                 </div>
             </div>
 
@@ -614,18 +613,18 @@
                         </div>
                         <div class="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/60 text-xs">
                             <span class="font-bold text-indigo-700 block">2. Disetujui</span>
-                            <span class="text-[11px] text-slate-500">Lolos audit, siap diajukan ke Finance</span>
+                            <span class="text-[11px] text-slate-500">DO terverifikasi &amp; lolos audit, siap dibayar SPV</span>
                         </div>
-                        <div class="p-2.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 text-xs">
-                            <span class="font-bold text-purple-700 block">3. Proses PR</span>
-                            <span class="text-[11px] text-slate-500">Berkas sedang diproses kasir Finance</span>
+                        <div class="p-2.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200/60 text-xs">
+                            <span class="font-bold text-sky-700 block">3. Dibayar Sebagian</span>
+                            <span class="text-[11px] text-slate-500">Pembayaran bertahap telah dicatat oleh SPV</span>
                         </div>
                         <div class="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 text-xs">
                             <span class="font-bold text-emerald-700 block">4. Lunas (Paid)</span>
-                            <span class="text-[11px] text-slate-500">Dana telah ditransfer via SAP</span>
+                            <span class="text-[11px] text-slate-500">Tagihan lunas beserta No. Referensi / SAP</span>
                         </div>
                     </div>
-                    <p class="pt-2">Saat tagihan berstatus <strong>Lunas</strong>, buka detail invoice untuk melihat <strong>Nomor Dokumen SAP</strong> dan mengunduh bukti transfer resmi untuk pembukuan vendor.</p>
+                    <p class="pt-2">Saat tagihan dibayar atau berstatus <strong>Lunas</strong>, buka detail invoice untuk melihat <strong>No. Referensi / Dokumen SAP</strong> dan mengunduh bukti transfer resmi untuk pembukuan vendor.</p>
                 </div>
             </div>
         </div>
@@ -738,7 +737,7 @@
                 </button>
                 <div x-show="openFaq === 5" x-collapse class="px-4 pb-4 text-xs sm:text-sm text-slate-600 dark:text-zinc-400 space-y-2 border-t border-slate-100 dark:border-zinc-800/80 pt-3">
                     <p>Standar waktu jatuh tempo pembayaran (Term of Payment) adalah <strong>14 hari kalender</strong> sejak invoice diajukan oleh vendor. Jika invoice belum berstatus Lunas setelah melewati 14 hari, sistem akan menampilkan badge merah <strong class="text-rose-600">⚠️ Overdue [X] hari</strong>.</p>
-                    <p>Tagihan yang Overdue akan mendapat prioritas percepatan oleh Tim TC untuk segera dibuatkan berkas Payment Request (PR) ke bagian Finance.</p>
+                    <p>Tagihan yang Overdue akan mendapat pengingat harian otomatis dan prioritas pembayaran oleh SPV Training Center.</p>
                 </div>
             </div>
 

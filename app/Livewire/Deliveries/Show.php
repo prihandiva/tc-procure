@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Delivery;
 use App\Models\PoItem;
 use App\Services\TransactionEmailService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -19,7 +20,7 @@ class Show extends Component
 {
     public Delivery $delivery;
 
-    // SPV Confirmation inputs
+    /** @var array<int, float|string> */
     public array $receivedQuantities = [];
 
     public bool $showRejectModal = false;
@@ -154,7 +155,7 @@ class Show extends Component
         $this->dispatch('refresh-notifications');
     }
 
-    public function render()
+    public function render(): View
     {
         Gate::authorize('view', $this->delivery);
 
@@ -162,8 +163,6 @@ class Show extends Component
 
         return view('livewire.deliveries.show', [
             'canConfirm' => ($user->isSuperAdmin() || $user->isSpv()) && $this->delivery->isSubmitted(),
-            'isSpv' => $user->isSuperAdmin() || $user->isSpv(),
-            'isVendor' => $user->isVendor(),
         ]);
     }
 }

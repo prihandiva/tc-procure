@@ -24,7 +24,7 @@ class MasterDataSeeder extends Seeder
         );
 
         // Link the seeded vendor user to CV Yulia Catering
-        $vendorUser = User::where('username', 'vendor')->orWhere('email', 'vendor@tcprocure.test')->first();
+        $vendorUser = User::where('username', 'vendor')->first();
         if ($vendorUser) {
             $vendorUser->update(['vendor_id' => $yuliaVendor->id]);
         }

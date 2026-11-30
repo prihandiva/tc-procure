@@ -3,6 +3,7 @@
 namespace App\Livewire\Components;
 
 use App\Services\ProcurementQueueService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -15,7 +16,7 @@ class HeaderNotifications extends Component
         // Triggers component re-render when actions occur on the same page
     }
 
-    public function render(ProcurementQueueService $queue)
+    public function render(ProcurementQueueService $queue): View
     {
         $user = Auth::user();
 

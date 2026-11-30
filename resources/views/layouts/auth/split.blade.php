@@ -91,10 +91,7 @@
                 <!-- Footer Left -->
                 <div class="relative z-10 flex items-center justify-between text-xs text-slate-400 border-t border-slate-800/80 pt-4">
                     <span>&copy; {{ date('Y') }} PT Training Center Indonesia</span>
-                    <a href="https://github.com/prihandiva/tc-procure" target="_blank" rel="noopener noreferrer" class="hover:text-white transition flex items-center gap-1.5">
-                        <flux:icon icon="folder-git-2" class="size-3.5" />
-                        <span>GitHub Repository</span>
-                    </a>
+                    <span class="text-slate-500">TC-Procure v1.1</span>
                 </div>
             </div>
 

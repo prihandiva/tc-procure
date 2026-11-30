@@ -23,7 +23,9 @@ class DeliveryFactory extends Factory
             'purchase_order_id' => fn (array $attrs) => isset($attrs['vendor_id'])
                 ? PurchaseOrder::factory()->create(['vendor_id' => $attrs['vendor_id']])->id
                 : PurchaseOrder::factory(),
-            'vendor_id' => fn (array $attrs) => PurchaseOrder::find($attrs['purchase_order_id'])?->vendor_id ?? Vendor::factory(),
+            'vendor_id' => fn (array $attrs) => isset($attrs['purchase_order_id']) && is_numeric($attrs['purchase_order_id'])
+                ? (PurchaseOrder::find((int) $attrs['purchase_order_id'])->vendor_id ?? Vendor::factory())
+                : Vendor::factory(),
             'delivery_date' => fake()->date(),
             'vendor_do_number' => fake()->numerify('DO-#####'),
             'status' => DeliveryStatus::SUBMITTED,

@@ -4,14 +4,28 @@ namespace App\Models;
 
 use App\Enums\DeliveryStatus;
 use App\Traits\HasAuditTrail;
+use Database\Factories\PoItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property int $purchase_order_id
+ * @property int|null $item_id
+ * @property string $item_name
+ * @property string $unit
+ * @property float|string $qty_ordered
+ * @property int $unit_price
+ * @property-read int $subtotal
+ * @property-read float $qty_delivered
+ * @property-read float $qty_remaining
+ */
 class PoItem extends Model
 {
+    /** @use HasFactory<PoItemFactory> */
     use HasAuditTrail, HasFactory, SoftDeletes;
 
     protected $fillable = [
@@ -33,16 +47,25 @@ class PoItem extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<PurchaseOrder, $this>
+     */
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrder::class);
     }
 
+    /**
+     * @return BelongsTo<Item, $this>
+     */
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
     }
 
+    /**
+     * @return HasMany<DeliveryItem, $this>
+     */
     public function deliveryItems(): HasMany
     {
         return $this->hasMany(DeliveryItem::class);

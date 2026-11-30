@@ -4,6 +4,7 @@ namespace App\Livewire\PurchaseOrders;
 
 use App\Models\PurchaseOrder;
 use App\Models\Vendor;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -22,10 +23,6 @@ class Index extends Component
     public string $type = 'all';
 
     public string $vendor_id = 'all';
-
-    public string $date_from = '';
-
-    public string $date_to = '';
 
     public function updatingSearch(): void
     {
@@ -47,17 +44,7 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public function updatingDateFrom(): void
-    {
-        $this->resetPage();
-    }
-
-    public function updatingDateTo(): void
-    {
-        $this->resetPage();
-    }
-
-    public function render()
+    public function render(): View
     {
         Gate::authorize('viewAny', PurchaseOrder::class);
 
@@ -75,8 +62,6 @@ class Index extends Component
             ->when($this->status !== 'all', fn ($q) => $q->where('status', $this->status))
             ->when($this->type !== 'all', fn ($q) => $q->where('type', $this->type))
             ->when($this->vendor_id !== 'all' && ! $user->isVendor(), fn ($q) => $q->where('vendor_id', $this->vendor_id))
-            ->when($this->date_from, fn ($q) => $q->whereDate('po_date', '>=', $this->date_from))
-            ->when($this->date_to, fn ($q) => $q->whereDate('po_date', '<=', $this->date_to))
             ->latest('po_date');
 
         $purchaseOrders = $query->paginate(10);

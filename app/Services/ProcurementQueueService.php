@@ -6,13 +6,46 @@ use App\Enums\DeliveryStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\PoStatus;
 use App\Models\Delivery;
+use App\Models\DeliveryItem;
 use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class ProcurementQueueService
 {
+    /**
+     * Base query for active POs that still have remaining physical delivery quota (evaluated in SQL).
+     *
+     * @return Builder<PurchaseOrder>
+     */
+    protected function activePosWithRemainingQuotaQuery(User $user): Builder
+    {
+        $confirmedStatus = DeliveryStatus::CONFIRMED->value;
+
+        return PurchaseOrder::query()
+            ->when($user->isVendor(), fn ($q) => $q->where('vendor_id', $user->vendor_id))
+            ->where('status', PoStatus::ACTIVE->value)
+            ->whereRaw(
+                '(SELECT COALESCE(SUM(po_items.qty_ordered), 0)
+                  FROM po_items
+                  WHERE po_items.purchase_order_id = purchase_orders.id
+                    AND po_items.deleted_at IS NULL)
+                >
+                (SELECT COALESCE(SUM(delivery_items.qty_received), 0)
+                  FROM delivery_items
+                  INNER JOIN po_items ON po_items.id = delivery_items.po_item_id
+                  INNER JOIN deliveries ON deliveries.id = delivery_items.delivery_id
+                  WHERE po_items.purchase_order_id = purchase_orders.id
+                    AND po_items.deleted_at IS NULL
+                    AND delivery_items.deleted_at IS NULL
+                    AND deliveries.deleted_at IS NULL
+                    AND deliveries.status = ?)',
+                [$confirmedStatus]
+            );
+    }
+
     /**
      * Active POs that still have remaining physical delivery quota.
      *
@@ -20,17 +53,12 @@ class ProcurementQueueService
      */
     public function readyForDeliveryPos(User $user, ?int $limit = null): Collection
     {
-        $pos = PurchaseOrder::query()
-            ->when($user->isVendor(), fn ($q) => $q->where('vendor_id', $user->vendor_id))
-            ->where('status', PoStatus::ACTIVE->value)
+        $query = $this->activePosWithRemainingQuotaQuery($user)
             ->with(['vendor', 'poItems.deliveryItems.delivery'])
             ->latest('po_date')
-            ->latest('id')
-            ->get()
-            ->filter(fn (PurchaseOrder $po) => $po->total_qty_remaining > 0)
-            ->values();
+            ->latest('id');
 
-        return $limit ? $pos->take($limit) : $pos;
+        return $limit ? $query->take($limit)->get() : $query->get();
     }
 
     /**
@@ -80,19 +108,24 @@ class ProcurementQueueService
             ->latest('po_date')
             ->latest('id')
             ->get()
-            ->map(function (PurchaseOrder $po) {
+            ->map(function (PurchaseOrder $po): array {
                 $unbilledItems = $po->deliveries->flatMap->deliveryItems;
-                $estimatedAmount = (int) $unbilledItems->sum(function ($item) {
+                $estimatedAmount = (int) $unbilledItems->sum(function (DeliveryItem $item): int {
                     $qty = (float) ($item->qty_received ?? $item->qty_sent);
                     $price = (int) ($item->poItem->unit_price ?? 0);
 
                     return (int) round($qty * $price);
                 });
 
+                $deliveryCodes = $po->deliveries
+                    ->map(fn (Delivery $delivery): string => $delivery->code)
+                    ->values()
+                    ->all();
+
                 return [
                     'po' => $po,
                     'deliveries_count' => $po->deliveries->count(),
-                    'delivery_codes' => $po->deliveries->pluck('code')->all(),
+                    'delivery_codes' => $deliveryCodes,
                     'items_count' => $unbilledItems->count(),
                     'estimated_amount' => $estimatedAmount,
                 ];
@@ -187,7 +220,7 @@ class ProcurementQueueService
                 ->count()
             : 0;
 
-        $incomingPosCount = $this->readyForDeliveryPos($user)->count();
+        $incomingPosCount = $this->activePosWithRemainingQuotaQuery($user)->count();
 
         $total = $isVendor
             ? ($incomingPosCount + $pendingDosCount + $readyInvoicesCount + $pendingInvoicesCount)
@@ -201,15 +234,5 @@ class ProcurementQueueService
             'ready_for_payment' => $readyForPaymentCount,
             'total' => $total,
         ];
-    }
-
-    /**
-     * Disabled: Payment Request feature is marked "maybe soon to be develop".
-     *
-     * @return Collection<int, Invoice>
-     */
-    public function readyForPaymentRequestInvoices(User $user, ?int $limit = null): Collection
-    {
-        return collect();
     }
 }

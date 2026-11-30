@@ -21,41 +21,34 @@ Aplikasi ini dilengkapi portal rekanan khusus (*vendor portal*) untuk pihak kate
 
 ## Fitur Utama
 
-### 1. Manajemen Master Data & Purchase Order (PO)
-- **Master Vendor & Katalog Item**: Katalog snack basah, snack kering, kopi, creamer, air mineral, permen, snack box, nasi box, hingga ongkos kirim standar.
-- **Penerbitan PO**: Mendukung PO resmi dan Non-PO, pemilihan vendor rekanan, kuantitas, harga snapshot kontrak, batas waktu berlaku, dan unggah pindaian fisik PO.
-- **Proteksi Integritas PO**: PO yang telah memiliki transaksi pengiriman terkunci dari perubahan harga atau kuantitas secara sepihak.
-- **7 Kartu Metrik PO**: Visualisasi instan untuk *Dipesan (Qty & Rp)*, *Terkirim (Qty & Rp)*, *Sisa Kuota (Qty & Rp)*, *Sudah Ditagih (Rp)*, *Belum Ditagih (Rp)*, *Sudah Dibayar (Rp)*, dan *Belum Dibayar (Rp)*.
+### 1. Manajemen Vendor, Akun Pengguna & Purchase Order (PO)
+- **Vendor & Akun Pengguna Terpadu (2 Tab)**: Pendaftaran publik dinonaktifkan demi keamanan internal. Hanya **Superadmin** yang dapat menambah serta mengelola master vendor dan akun pengguna melalui satu halaman bertab (`Vendor & Akun Pengguna`).
+- **Katalog Item & Penerbitan PO**: Katalog snack basah, snack kering, kopi, creamer, air mineral, permen, snack box, nasi box, hingga ongkos kirim; mendukung PO resmi & Non-PO, pemilihan rekanan, harga snapshot kontrak, dan lampiran dokumen PO.
+- **Siklus Hidup & Proteksi PO**: PO yang sudah memiliki pengiriman tidak dapat diedit item/harganya. SPV/Superadmin dapat menyelesaikan (`COMPLETED`, atau otomatis saat barang terpenuhi penuh & semua invoice lunas) maupun membatalkan PO (`CANCELLED`) dengan alasan wajib.
+- **7 Kartu Metrik & Riwayat Aktivitas PO**: Visualisasi real-time nilai dipesan, diterima fisik, sisa kuota, ditagihkan, belum ditagih, sudah dibayar, dan sisa bayar; ditambah tab **Riwayat Aktivitas (Audit Timeline)** pada detail PO untuk SPV & Superadmin.
 
 ### 2. Pengiriman Harian (Delivery Order / DO)
-- **Input Mandiri oleh Vendor**: Vendor menginput kuantitas kirim (`qty_sent`), nomor surat jalan fisik, nama pelatihan/agenda, dan foto/scan surat jalan.
-- **Kode Serial Otomatis**: Format serial anti-tabrakan `DLV-YYYY-XXXXX` (contoh: `DLV-2026-00001`).
-- **Verifikasi Fisik oleh SPV**: Kuantitas kirim tidak memotong kuota PO sampai dikonfirmasi oleh SPV berdasarkan barang yang benar-benar diterima (`qty_received`).
-- **Pencatatan Selisih (Discrepancy Tracking)**: Sistem otomatis mendeteksi dan mencatat barang rusak atau kurang kirim. Jika ditolak (`rejected`), alasan penolakan wajib dicatat dan kuota PO tidak terpotong.
-- **Perlindungan Anti Over-Delivery**: Validasi kuantitas kirim terhadap sisa PO dengan penguncian baris basis data (`lockForUpdate()`) guna mencegah pengiriman paralel melampaui sisa kuota.
+- **Berbagi Nomor PO (`id` sebagai Identitas Unik)**: Vendor menginput surat jalan mengacu pada nomor PO yang sama (unique identifier per pengiriman berada pada `#ID` DO), memudahkan pelacakan pengiriman bertahap per PO.
+- **Verifikasi Fisik oleh TC/SPV**: Kuantitas terima (`qty_received`) diverifikasi oleh Tim TC/SPV. Jika ditolak (`rejected`), alasan penolakan wajib dicatat dan kuota PO tidak terpotong.
+- **Perlindungan Anti Over-Delivery**: Validasi kuantitas kirim terhadap sisa kuota PO dengan penguncian baris (`lockForUpdate()`).
 
 ### 3. Tagihan (Invoice) & 3-Way Match
-- **Multi-Delivery Bundling**: Vendor dapat menggabungkan beberapa surat jalan terkonfirmasi dari tanggal berbeda dalam satu invoice untuk satu PO acuan.
+- **Multi-Delivery Bundling**: Vendor dapat menggabungkan beberapa item surat jalan (`submitted` maupun `confirmed`) dalam satu invoice dan memakai nomor PO sebagai nomor tagihan (unik pada `id` invoice).
+- **Gerbang Verifikasi DO**: Invoice dapat diajukan sejak DO dibuat, namun SPV **tidak dapat menyetujui (`approve`) maupun mencatat pelunasan (`recordPayment`)** sebelum seluruh DO terkait berstatus terkonfirmasi (`confirmed`).
 - **Verifikasi 3-Way Match Otomatis**:
-  1. Keunikan nomor faktur vendor (mencegah duplikasi klaim).
+  1. Pencegahan klaim ganda baris DO yang sama (`hasDuplicateDeliveryItems()`).
   2. Kesesuaian harga satuan dengan harga kontrak terkunci PO.
-  3. Kesesuaian kuantitas tagihan dengan kuantitas fisik yang diverifikasi SPV (`qty_received`).
-- **Anti Double-Billing**: Setiap baris pengiriman memiliki flag `is_invoiced`. Penguncian atomik menjamin surat jalan yang sama tidak pernah dapat ditagihkan lebih dari satu kali.
-- **Persetujuan & Penolakan**: Tagihan disetujui SPV untuk lanjut ke tahap pembayaran. Jika ditolak, status surat jalan otomatis dilepaskan agar vendor dapat merevisi tagihannya.
+  3. Kesesuaian kuantitas tagihan dengan kuantitas fisik terverifikasi (`qty_received`).
+- **Anti Double-Billing**: Flag `is_invoiced` dikunci secara atomik saat tagihan dibuat dan otomatis dilepas kembali apabila tagihan ditolak agar vendor dapat merevisi.
 
-### 4. Pengajuan Berkas Pembayaran (Payment Request)
-- **Pengelompokan Tagihan**: SPV menggabungkan invoice-invoice yang telah disetujui menjadi satu berkas pengajuan.
-- **Format Penomoran Standar**: Pola serial resmi `TC/PC/{bulan-romawi}/{tahun}/{nomor-urut}` (contoh: `TC/PC/XI/2026/001`).
-- **Pelacakan Alur Tahapan (Stage Timeline)**: Status pergerakan berkas (*Proses ACC* $\to$ *Proses Finance* $\to$ *Posted SAP*) dicatat dalam log riwayat lengkap dengan waktu, nama PIC pengubah, dan catatan.
-- **Dokumen Lampiran**: Unggah tanda terima berkas dan surat pengantar internal.
+### 4. Pelunasan Tagihan Langsung & Referensi SAP
+- **Pencatatan Pelunasan Langsung di Detail Invoice**: SPV mencatat pembayaran (`invoice_payments`) langsung dari detail invoice yang telah disetujui, lengkap dengan tanggal bayar, nominal, catatan, dan **Nomor Referensi Dokumen SAP (`reference_number`)**.
+- **Pelunasan & Penyelesaian Otomatis**: Saat total pembayaran mencapai nominal tagihan, status invoice otomatis berubah menjadi **LUNAS (`PAID`)** dan PO otomatis bertransisi ke **SELESAI (`COMPLETED`)** apabila seluruh kuota PO telah terpenuhi dan lunas penuh.
 
-### 5. Pencatatan Dokumen Posting SAP & Pelunasan
-- **Pencatatan Dokumen Akuntansi**: SPV mencatat nomor dokumen SAP (misal: `5000012345`), tanggal posting, nominal pembayaran riil, dan mengunggah pindaian bukti transfer kasir.
-- **Pelunasan Otomatis**: Dalam transaksi atomik, seluruh invoice yang tergabung di dalam Payment Request otomatis berubah status menjadi **LUNAS (`PAID`)**, tahapan PR bergerak ke status akhir, dan berkas terkunci dari modifikasi lanjutan.
-
-### 6. Dashboard Berbasis Peran
-- **Dashboard SPV**: Peringatan aksi kerja hari ini (DO menunggu konfirmasi, invoice menunggu 3-way match, PR aktif), metrik finansial global, tabel rekapitulasi kuota dan saldo per rekanan, serta umpan transaksi terkini.
-- **Dashboard Vendor**: Pengingat otomatis item surat jalan yang telah diverifikasi SPV dan siap ditagihkan, sisa kuota PO aktif, bilah kemajuan pemenuhan (*progress bar*), dan status pelunasan.
+### 5. Dashboard, Laporan, Notifikasi & Jejak Audit
+- **Dashboard & Antrean Kerja (`ProcurementQueueService`)**: Query agregasi & subkueri SQL teroptimasi untuk SPV dan Vendor tanpa hidrasi model berlebih.
+- **Lonceng Notifikasi, Antrean Email & Pengingat Harian**: `HeaderNotifications` di header aplikasi, pengiriman notifikasi asinkron (`ShouldQueue`), serta command terjadwal harian `tcprocure:send-reminders` (`08:00`) untuk pengingat DO tertunda dan tagihan belum lunas.
+- **Laporan Berpaginasi & Audit Logs**: Rekap saldo rekanan (`VendorBalanceService`), laporan transaksi berpaginasi dengan agregasi SQL, serta halaman khusus **Audit Logs** bagi Superadmin.
 
 ---
 
@@ -188,33 +181,29 @@ Setelah menjalankan seeder bawaan (`php artisan db:seed`), akun demo berikut sia
 | **Supervisor (SPV)** | `tc` | `spv@tcprocure.test` | `password` | Penerbitan PO, konfirmasi fisik DO, verifikasi 3-way match, PR, posting SAP |
 | **Vendor** | `vendor` | `vendor@tcprocure.test` | `password` | Portal rekanan CV Yulia Catering, input DO, penagihan invoice, cek saldo |
 
-> **Catatan**: Pada form login, Anda dapat langsung mengetikkan username (`superadmin`, `tc`, atau `vendor`) pada input **"Username atau Email"**. Password untuk semua akun adalah `password`.
+> **Catatan**: Registrasi publik dinonaktifkan. Pembuatan akun vendor/internal baru dilakukan oleh Superadmin melalui menu **Vendor & Akun Pengguna**. Tombol login demo cepat pada halaman masuk hanya ditampilkan saat `APP_ENV=local`.
 
 ---
 
-## Pengujian Otomatis (Automated Testing)
+## Pengujian Otomatis & Pemeriksaan CI
 
-Aplikasi dibangun menggunakan metodologi *test-driven hardening* dengan framework pengujian Pest v4. Pengujian mencakup pengujian relasi model, aturan peran, siklus hidup PO, pengiriman, penagihan, pembayaran, dasbor, dan pencegahan kerentanan keamanan lintas vendor.
+Aplikasi dilengkapi validasi otomatis menggunakan Laravel Pint, PHPStan (Level 7), dan Pest test suite.
 
-Jalankan seluruh test suite dengan perintah:
+Jalankan seluruh pemeriksaan kualitas kode dan pengujian dengan perintah:
 ```bash
-vendor/bin/pest
+composer ci:check
 ```
 
-### Ringkasan Hasil Pengujian Terakhir:
+Atau jalankan pengujian saja:
+```bash
+php artisan test
+```
+
+### Ringkasan Hasil Pemeriksaan Terakhir:
 ```text
-   PASS  Tests\Feature\SecurityHardeningTest (9 tests, 21 assertions)
-   PASS  Tests\Feature\DashboardTest (4 tests, 14 assertions)
-   PASS  Tests\Feature\PaymentRequestAndPostingTest (7 tests, 36 assertions)
-   PASS  Tests\Feature\InvoiceTest (9 tests, 32 assertions)
-   PASS  Tests\Feature\DeliveryTest (8 tests, 30 assertions)
-   PASS  Tests\Feature\PurchaseOrderTest (8 tests, 34 assertions)
-   PASS  Tests\Feature\ModelRelationTest (15 tests, 78 assertions)
-   PASS  Tests\Feature\UserRoleTest (5 tests, 9 assertions)
-   PASS  Tests\Feature\Auth\AuthenticationTest (5 tests, 12 assertions)
-   ...
-   Tests:    87 passed (295 assertions)
-   Duration: 17.17s
+   Pint      : passed
+   PHPStan   : passed (Level 7, 0 errors)
+   Pest      : 128 passed, 2 skipped (586 assertions) in 12.79s
 ```
 
 ---
@@ -224,41 +213,35 @@ vendor/bin/pest
 ```text
 tcprocure/
 ├── app/
+│   ├── Console/Commands/          # tcprocure:send-reminders (pengingat harian terjadwal)
 │   ├── Enums/                     # UserRole, PoType, PoStatus, DeliveryStatus, InvoiceStatus, ItemType, DocumentType
-│   ├── Http/
-│   │   └── Controllers/
-│   │       └── DocumentController.php  # Streaming berkas terlindungi dari private storage
+│   ├── Http/Controllers/          # DocumentController (streaming berkas terlindungi dari private storage)
 │   ├── Livewire/                  # Komponen reaktif Livewire v4
+│   │   ├── AuditLogs/             # Index.php (Riwayat Audit Sistem khusus Superadmin)
+│   │   ├── Concerns/              # ManagesPurchaseOrderItems.php (shared item-row logic Create & Edit PO)
 │   │   ├── Dashboard/             # Dashboard.php (Multi-role dynamic view)
 │   │   ├── Deliveries/            # Index.php, Create.php, Show.php
 │   │   ├── Invoices/              # Index.php, Create.php, Show.php
 │   │   ├── Items/                 # Index.php (Katalog item & harga)
-│   │   ├── PaymentRequests/       # Index.php, Create.php, Show.php
-│   │   ├── PaymentStages/         # Index.php (Konfigurasi tahapan pengajuan)
-│   │   ├── Postings/              # Index.php, Create.php, Show.php
-│   │   ├── PurchaseOrders/        # Index.php, Create.php, Edit.php, Show.php
-│   │   └── Vendors/               # Index.php (Master rekanan katering)
-│   ├── Models/                    # Eloquent Models (15 tabel relasional)
-│   ├── Policies/                  # Otorisasi hak akses (PurchaseOrder, Delivery, Invoice, Document, dll)
-│   └── Traits/
-│       ├── BelongsToVendor.php    # Scoping data otomatis ke vendor pengguna
-│       └── HasAuditTrail.php      # Pencatatan otomatis created_by / updated_by
+│   │   ├── PurchaseOrders/        # Index.php, Create.php, Edit.php, Show.php (+ tab Audit Timeline)
+│   │   ├── Reports/               # Index.php (Laporan berpaginasi & agregasi SQL)
+│   │   └── Vendors/               # Index.php (1 halaman 2 tab: Master Vendor & Akun Pengguna)
+│   ├── Models/                    # Eloquent Models & relasi pengadaan
+│   ├── Notifications/             # TransactionActivityNotification (ShouldQueue)
+│   ├── Policies/                  # Otorisasi hak akses (UserPolicy, AuditLogPolicy, PurchaseOrder, Delivery, Invoice, Document)
+│   ├── Services/                  # ProcurementQueueService, VendorBalanceService, TransactionEmailService
+│   └── Traits/                    # BelongsToVendor, HasAuditTrail
 ├── database/
 │   ├── factories/                 # Model factories untuk testing
-│   ├── migrations/                # 15 file migrasi database
+│   ├── migrations/                # Skema tabel & indeks transaksi (termasuk shared PO code DO & SAP ref pembayaran)
 │   └── seeders/                   # DatabaseSeeder, MasterDataSeeder
 ├── docs/
-│   └── ASSUMPTIONS.md             # Dokumentasi keputusan arsitektur dan bisnis (Fase 0 - Fase 6)
-├── resources/
-│   └── views/
-│       ├── layouts/               # Layouts app & sidebar Flux UI
-│       └── livewire/              # Template Blade untuk setiap komponen Livewire
-├── storage/
-│   └── app/
-│       └── private/               # Direktori privat dokumen fisik (terlindungi)
-│           └── documents/         # po/, deliveries/, invoices/, postings/, payment_requests/
-└── tests/
-    └── Feature/                   # Test suite komprehensif Pest (87 tests)
+│   └── ASSUMPTIONS.md             # Dokumentasi keputusan arsitektur dan bisnis (Fase 0 - Fase 8)
+├── resources/views/
+│   ├── layouts/                   # Layouts app & sidebar Flux UI
+│   └── livewire/                  # Template Blade untuk setiap komponen Livewire
+├── storage/app/private/documents/ # Direktori privat dokumen fisik (terlindungi)
+└── tests/Feature/                 # Test suite komprehensif Pest
 ```
 
 ---
@@ -269,28 +252,21 @@ tcprocure/
 [SPV: Terbitkan PO]
          │
          ▼
-[Vendor: Terima PO & Kirim Barang Harian (Input DO)]
+[Vendor: Terima PO & Kirim Barang Harian (DO pakai Nomor PO, unik di #ID)]
          │
-         ▼
-[SPV: Terima Fisik & Konfirmasi DO (Cek Rusak / Kurang)]
-         │ (Kuantitas Terverifikasi Mengurangi Sisa Kuota PO)
-         ▼
-[Vendor: Gabungkan Beberapa DO Menjadi 1 Invoice Tagihan]
-         │
-         ▼
-[Sistem & SPV: 3-Way Match Verification (PO - DO - Invoice)]
-         │
-         ▼
-[SPV: Gabungkan Invoice Disetujui Menjadi Payment Request (PR)]
-         │ (Format Serial: TC/PC/XI/2026/001)
-         ▼
-[SPV: Alur Berkas Melalui Tahapan (ACC -> Finance)]
-         │
-         ▼
-[SPV: Catat Nomor Dokumen Posting SAP & Upload Bukti Bayar]
-         │
-         ▼
-[Sistem: Invoice Berstatus LUNAS (PAID) & Berkas Selesai]
+         ├───────────────────────────────────────────────────────────┐
+         ▼                                                           ▼
+[TC/SPV: Verifikasi Fisik DO (qty_received)]      [Vendor: Ajukan Invoice (DO Nomor PO, unik di #ID)]
+         │                                                           │
+         └──────────────────────────┬────────────────────────────────┘
+                                    ▼
+       [Sistem: Gerbang Verifikasi DO + 3-Way Match (PO - DO - Invoice)]
+                                    │
+                                    ▼
+   [SPV: Setujui & Catat Pembayaran Invoice + Referensi Dokumen SAP]
+                                    │
+                                    ▼
+      [Sistem: Invoice LUNAS (PAID) & PO Otomatis SELESAI (COMPLETED)]
 ```
 
 ---

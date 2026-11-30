@@ -18,6 +18,8 @@ trait BelongsToVendor
 
     /**
      * Relationship to Vendor
+     *
+     * @return BelongsTo<Vendor, $this>
      */
     public function vendor(): BelongsTo
     {

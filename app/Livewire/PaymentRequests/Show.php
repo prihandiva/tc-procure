@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\PaymentRequest;
 use App\Models\PaymentRequestStageLog;
 use App\Models\PaymentStage;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -26,7 +27,7 @@ class Show extends Component
     public string $stage_notes = '';
 
     // Document upload
-    public $document_file = null;
+    public mixed $document_file = null;
 
     public string $document_notes = '';
 
@@ -104,7 +105,7 @@ class Show extends Component
         abort(403, 'Fitur dinonaktifkan (maybe soon to be develop).');
     }
 
-    public function render()
+    public function render(): View
     {
         $stages = PaymentStage::active()->ordered()->get();
         $user = Auth::user();

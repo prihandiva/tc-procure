@@ -18,6 +18,7 @@ use App\Models\PurchaseOrder;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Notifications\TransactionActivityNotification;
+use App\Services\ProcurementQueueService;
 use App\Services\VendorBalanceService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Notification;
@@ -279,4 +280,74 @@ test('audit logs page is accessible only by superadmin and displays audit entrie
         ->test(AuditLogsIndex::class)
         ->set('entity', 'Vendor')
         ->assertSee('CV Audit Target');
+});
+
+test('purchase order detail shows inline audit timeline to spv and superadmin but hides it from vendor', function () {
+    $vendor = Vendor::factory()->create();
+    $vendorUser = User::factory()->vendor($vendor->id)->create();
+    $spv = User::factory()->spv()->create();
+
+    $po = PurchaseOrder::factory()->create([
+        'vendor_id' => $vendor->id,
+        'po_number' => 'PO-AUDIT-TIMELINE-01',
+        'status' => PoStatus::ACTIVE,
+    ]);
+
+    AuditLog::log('created', $po, ['po_number' => $po->po_number], null, $spv->id);
+
+    Livewire::actingAs($vendorUser)
+        ->test(PurchaseOrderShow::class, ['purchaseOrder' => $po])
+        ->assertDontSee('Riwayat Aktivitas');
+
+    Livewire::actingAs($spv)
+        ->test(PurchaseOrderShow::class, ['purchaseOrder' => $po])
+        ->assertSee('Riwayat Aktivitas')
+        ->set('activeTab', 'audit')
+        ->assertSee('PO-AUDIT-TIMELINE-01');
+});
+
+test('procurement queue service filters active purchase orders with remaining delivery quota in sql', function () {
+    $vendor = Vendor::factory()->create();
+    $vendorUser = User::factory()->vendor($vendor->id)->create();
+    $spv = User::factory()->spv()->create();
+
+    $openPo = PurchaseOrder::factory()->create([
+        'vendor_id' => $vendor->id,
+        'po_number' => 'PO-OPEN-QUOTA',
+        'status' => PoStatus::ACTIVE,
+    ]);
+    PoItem::factory()->create([
+        'purchase_order_id' => $openPo->id,
+        'qty_ordered' => 10,
+        'unit_price' => 5000,
+    ]);
+
+    $fulfilledPo = PurchaseOrder::factory()->create([
+        'vendor_id' => $vendor->id,
+        'po_number' => 'PO-FULL-QUOTA',
+        'status' => PoStatus::ACTIVE,
+    ]);
+    $fulfilledItem = PoItem::factory()->create([
+        'purchase_order_id' => $fulfilledPo->id,
+        'qty_ordered' => 5,
+        'unit_price' => 5000,
+    ]);
+    $delivery = Delivery::factory()->create([
+        'purchase_order_id' => $fulfilledPo->id,
+        'vendor_id' => $vendor->id,
+        'status' => DeliveryStatus::CONFIRMED,
+    ]);
+    DeliveryItem::factory()->create([
+        'delivery_id' => $delivery->id,
+        'po_item_id' => $fulfilledItem->id,
+        'qty_sent' => 5,
+        'qty_received' => 5,
+    ]);
+
+    $service = app(ProcurementQueueService::class);
+    $vendorQueue = $service->readyForDeliveryPos($vendorUser);
+    $spvCounts = $service->headerCounts($spv);
+
+    expect($vendorQueue->pluck('id')->all())->toBe([$openPo->id])
+        ->and($spvCounts['incoming_pos'])->toBe(1);
 });

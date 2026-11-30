@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Help;
 
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -27,14 +28,13 @@ class Index extends Component
         $this->tab = $tab;
     }
 
-    public function render()
+    public function render(): View
     {
         $user = Auth::user();
 
         return view('livewire.help.index', [
             'currentUser' => $user,
             'isVendor' => $user?->isVendor(),
-            'isTc' => $user?->isSuperAdmin() || $user?->isSpv(),
         ]);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Livewire\Items;
 use App\Enums\ItemType;
 use App\Models\AuditLog;
 use App\Models\Item;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -36,6 +37,9 @@ class Index extends Component
 
     public bool $is_active = true;
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function rules(): array
     {
         return [
@@ -132,7 +136,7 @@ class Index extends Component
         session()->flash('success', 'Status master item diperbarui.');
     }
 
-    public function render()
+    public function render(): View
     {
         Gate::authorize('viewAny', Item::class);
 

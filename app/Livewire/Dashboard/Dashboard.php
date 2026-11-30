@@ -9,8 +9,10 @@ use App\Models\Delivery;
 use App\Models\DeliveryItem;
 use App\Models\Invoice;
 use App\Models\PurchaseOrder;
+use App\Models\User;
 use App\Models\Vendor;
 use App\Services\VendorBalanceService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -18,8 +20,9 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class Dashboard extends Component
 {
-    public function render()
+    public function render(): View
     {
+        /** @var User $user */
         $user = Auth::user();
 
         if ($user->isVendor()) {
@@ -29,7 +32,7 @@ class Dashboard extends Component
         return $this->renderSpvDashboard();
     }
 
-    private function renderSpvDashboard()
+    private function renderSpvDashboard(): View
     {
         // 1. Alert Metrics
         $pendingDeliveriesCount = Delivery::where('status', DeliveryStatus::SUBMITTED)->count();
@@ -51,16 +54,18 @@ class Dashboard extends Component
         $totalDeliveredValue = (int) $activePos->sum(fn ($po) => (int) $po->total_amount_delivered);
         $totalRemainingValue = max(0, $totalPoValue - $totalDeliveredValue);
 
-        // 3. Financial Metrics
-        $validInvoices = Invoice::whereIn('status', [
-            InvoiceStatus::SUBMITTED,
-            InvoiceStatus::APPROVED,
-            InvoiceStatus::IN_PAYMENT,
-            InvoiceStatus::PAID,
-        ])->get();
-
-        $totalInvoicedValue = (int) $validInvoices->sum(fn (Invoice $inv) => (int) $inv->total_amount);
-        $totalPaidValue = (int) $validInvoices->sum(fn (Invoice $inv) => $inv->effective_paid_amount);
+        // 3. Financial Metrics (SQL aggregation)
+        $totalPaidValue = (int) Invoice::whereIn('status', [
+            InvoiceStatus::SUBMITTED->value,
+            InvoiceStatus::APPROVED->value,
+            InvoiceStatus::IN_PAYMENT->value,
+            InvoiceStatus::PAID->value,
+        ])
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN paid_amount > 0 THEN paid_amount WHEN status = ? THEN total_amount ELSE 0 END), 0) as paid_sum',
+                [InvoiceStatus::PAID->value]
+            )
+            ->value('paid_sum');
 
         // 4. Vendors Breakdown (shared service, zero N+1)
         $vendors = app(VendorBalanceService::class)->summarize();
@@ -86,7 +91,6 @@ class Dashboard extends Component
             'totalPoValue' => $totalPoValue,
             'totalDeliveredValue' => $totalDeliveredValue,
             'totalRemainingValue' => $totalRemainingValue,
-            'totalInvoicedValue' => $totalInvoicedValue,
             'totalPaidValue' => $totalPaidValue,
             'vendorSummaries' => $vendors,
             'recentDeliveries' => $recentDeliveries,
@@ -94,7 +98,7 @@ class Dashboard extends Component
         ]);
     }
 
-    private function renderVendorDashboard($user)
+    private function renderVendorDashboard(User $user): View
     {
         $vendorId = $user->vendor_id;
         $vendor = Vendor::find($vendorId);
@@ -161,7 +165,6 @@ class Dashboard extends Component
             'vendor' => $vendor,
             'activePos' => $activePos,
             'totalPoValue' => $totalPoValue,
-            'totalDeliveredValue' => $totalDeliveredValue,
             'totalRemainingValue' => $totalRemainingValue,
             'uninvoicedCount' => $uninvoicedDeliveryItems->count(),
             'uninvoicedAmount' => $uninvoicedAmount,

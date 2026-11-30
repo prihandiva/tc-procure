@@ -428,7 +428,7 @@
                             <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                                 <td class="px-5 py-3 text-center text-slate-400">{{ ($data->firstItem() ?? 1) + $idx }}</td>
                                 <td class="px-5 py-3 font-bold text-indigo-600 dark:text-indigo-400">
-                                    <a href="{{ route('postings.show', $pst) }}" wire:navigate class="hover:underline">{{ $pst->posting_number }}</a>
+                                    <a href="{{ route('postings.show', $pst) }}" wire:navigate class="hover:underline">{{ $pst->document_number }}</a>
                                 </td>
                                 <td class="px-5 py-3 text-center text-slate-500">{{ $pst->posting_date->format('d/m/Y') }}</td>
                                 <td class="px-5 py-3 text-right font-black text-emerald-600">Rp {{ number_format($pst->total_paid, 0, ',', '.') }}</td>

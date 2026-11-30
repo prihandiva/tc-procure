@@ -5,8 +5,11 @@ namespace App\Livewire\PurchaseOrders;
 use App\Enums\DocumentType;
 use App\Enums\PoStatus;
 use App\Models\AuditLog;
+use App\Models\Delivery;
 use App\Models\Document;
+use App\Models\Invoice;
 use App\Models\PurchaseOrder;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,9 +24,9 @@ class Show extends Component
 
     public PurchaseOrder $purchaseOrder;
 
-    public string $activeTab = 'items'; // items | deliveries | invoices | documents
+    public string $activeTab = 'items'; // items | deliveries | invoices | documents | audit
 
-    public $new_document = null;
+    public mixed $new_document = null;
 
     public string $document_type = 'po';
 
@@ -139,17 +142,51 @@ class Show extends Component
         session()->flash('success', "Purchase Order {$this->purchaseOrder->po_number} telah dibatalkan.");
     }
 
-    public function render()
+    public function render(): View
     {
         Gate::authorize('view', $this->purchaseOrder);
 
         $user = Auth::user();
+        $canViewAudit = $user->isSuperAdmin() || $user->isSpv();
+
+        $auditLogs = $canViewAudit
+            ? AuditLog::with('user')
+                ->where(function ($query): void {
+                    $deliveryIds = $this->purchaseOrder->deliveries->pluck('id')->all();
+                    $invoiceIds = $this->purchaseOrder->invoices->pluck('id')->all();
+
+                    $query->where(function ($sub): void {
+                        $sub->where('auditable_type', PurchaseOrder::class)
+                            ->where('auditable_id', $this->purchaseOrder->id);
+                    });
+
+                    if ($deliveryIds !== []) {
+                        $query->orWhere(function ($sub) use ($deliveryIds): void {
+                            $sub->where('auditable_type', Delivery::class)
+                                ->whereIn('auditable_id', $deliveryIds);
+                        });
+                    }
+
+                    if ($invoiceIds !== []) {
+                        $query->orWhere(function ($sub) use ($invoiceIds): void {
+                            $sub->where('auditable_type', Invoice::class)
+                                ->whereIn('auditable_id', $invoiceIds);
+                        });
+                    }
+                })
+                ->latest('created_at')
+                ->latest('id')
+                ->take(25)
+                ->get()
+            : collect();
 
         return view('livewire.purchase-orders.show', [
             'isVendor' => $user->isVendor(),
             'canEdit' => $this->purchaseOrder->canBeEdited() && ($user->isSuperAdmin() || $user->isSpv()),
             'canComplete' => $user->can('complete', $this->purchaseOrder),
             'canCancel' => $user->can('cancel', $this->purchaseOrder),
+            'canViewAudit' => $canViewAudit,
+            'auditLogs' => $auditLogs,
         ]);
     }
 }

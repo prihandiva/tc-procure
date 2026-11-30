@@ -200,6 +200,15 @@
                 {{ $purchaseOrder->documents->count() }}
             </span>
         </button>
+        @if ($canViewAudit)
+            <button wire:click="$set('activeTab', 'audit')" class="flex items-center gap-2 px-4 py-3 text-xs font-bold border-b-2 transition shrink-0 {{ $activeTab === 'audit' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200' }}">
+                <flux:icon icon="shield-check" class="size-4" />
+                <span>Riwayat Aktivitas</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                    {{ $auditLogs->count() }}
+                </span>
+            </button>
+        @endif
     </div>
 
     <!-- Tab 1: Item PO -->
@@ -375,6 +384,50 @@
                     Berkas Terlampir (Tersimpan Aman di Storage)
                 </div>
                 <x-document-preview-card :documents="$purchaseOrder->documents" />
+            </div>
+        </div>
+    @endif
+
+    {{-- Tab 5: Audit Timeline (SPV & Superadmin) --}}
+    @if ($activeTab === 'audit' && $canViewAudit)
+        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
+                <div>
+                    <div class="font-bold text-xs uppercase tracking-wider text-slate-500">Jejak Audit PO, Pengiriman (DO) & Invoice</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">Menampilkan hingga 25 aktivitas terbaru terkait pengadaan ini.</div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                @forelse ($auditLogs as $log)
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 p-3.5 rounded-xl bg-slate-50/70 dark:bg-zinc-800/40 border border-slate-100 dark:border-zinc-800">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                    {{ str_replace('_', ' ', $log->action) }}
+                                </span>
+                                <span class="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                                    {{ class_basename((string) $log->auditable_type) }} #{{ $log->auditable_id }}
+                                </span>
+                                <span class="text-xs text-slate-500 dark:text-zinc-400">
+                                    oleh <span class="font-semibold text-slate-700 dark:text-zinc-300">{{ $log->user->name ?? 'Sistem' }}</span>
+                                </span>
+                            </div>
+                            @if (! empty($log->new_values))
+                                <div class="text-[11px] font-mono text-slate-500 dark:text-zinc-400 break-all">
+                                    {{ json_encode($log->new_values, JSON_UNESCAPED_UNICODE) }}
+                                </div>
+                            @endif
+                        </div>
+                        <div class="text-[11px] font-mono text-slate-400 shrink-0">
+                            {{ $log->created_at?->format('d M Y H:i') }}
+                        </div>
+                    </div>
+                @empty
+                    <div class="text-center py-8 text-xs text-slate-400">
+                        Belum ada catatan aktivitas audit untuk Purchase Order ini.
+                    </div>
+                @endforelse
             </div>
         </div>
     @endif

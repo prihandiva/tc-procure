@@ -40,45 +40,47 @@
                 </p>
             </div>
 
-            <!-- 1-Click Demo Accounts Quick Selector -->
-            <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-800/40 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="font-bold text-slate-700 dark:text-zinc-300 text-[11px] uppercase tracking-wider flex items-center gap-1.5">
-                        <flux:icon icon="bolt" class="size-3.5 text-amber-500" />
-                        Pilih Akun Demo (1-Klik)
-                    </span>
-                    <span class="text-[10px] text-slate-400">Password: <strong class="text-slate-700 dark:text-zinc-300 font-mono">password</strong></span>
+            @if (app()->environment('local'))
+                <!-- 1-Click Demo Accounts Quick Selector (Local Environment Only) -->
+                <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-800/40 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-700 dark:text-zinc-300 text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                            <flux:icon icon="bolt" class="size-3.5 text-amber-500" />
+                            Pilih Akun Demo (1-Klik)
+                        </span>
+                        <span class="text-[10px] text-slate-400">Password: <strong class="text-slate-700 dark:text-zinc-300 font-mono">password</strong></span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <button
+                            type="button"
+                            @click="fillAccount('superadmin')"
+                            class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
+                        >
+                            <span class="font-black text-xs text-indigo-600 dark:text-indigo-400 group-hover:scale-105 transition transform">superadmin</span>
+                            <span class="text-[9px] text-slate-400 font-medium">Super Admin</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="fillAccount('tc')"
+                            class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
+                        >
+                            <span class="font-black text-xs text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition transform">tc</span>
+                            <span class="text-[9px] text-slate-400 font-medium">SPV TC</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="fillAccount('vendor')"
+                            class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-amber-500 dark:hover:border-amber-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
+                        >
+                            <span class="font-black text-xs text-amber-600 dark:text-amber-400 group-hover:scale-105 transition transform">vendor</span>
+                            <span class="text-[9px] text-slate-400 font-medium">Rekanan</span>
+                        </button>
+                    </div>
                 </div>
-
-                <div class="grid grid-cols-3 gap-2">
-                    <button
-                        type="button"
-                        @click="fillAccount('superadmin')"
-                        class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
-                    >
-                        <span class="font-black text-xs text-indigo-600 dark:text-indigo-400 group-hover:scale-105 transition transform">superadmin</span>
-                        <span class="text-[9px] text-slate-400 font-medium">Super Admin</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        @click="fillAccount('tc')"
-                        class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
-                    >
-                        <span class="font-black text-xs text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition transform">tc</span>
-                        <span class="text-[9px] text-slate-400 font-medium">SPV TC</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        @click="fillAccount('vendor')"
-                        class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-amber-500 dark:hover:border-amber-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
-                    >
-                        <span class="font-black text-xs text-amber-600 dark:text-amber-400 group-hover:scale-105 transition transform">vendor</span>
-                        <span class="text-[9px] text-slate-400 font-medium">Rekanan</span>
-                    </button>
-                </div>
-            </div>
+            @endif
 
             <!-- Session Status / Notification -->
             <x-auth-session-status class="text-center" :status="session('status')" />
@@ -150,12 +152,7 @@
             </form>
 
             <div class="pt-2 text-center text-xs text-slate-500 dark:text-zinc-400 border-t border-slate-100 dark:border-zinc-800">
-                @if (Route::has('register'))
-                    <span>Belum memiliki akun rekanan? </span>
-                    <flux:link :href="route('register')" wire:navigate class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Daftar Akun Baru</flux:link>
-                @else
-                    <span>Akun rekanan &amp; tim internal diterbitkan oleh Super Administrator Training Center.</span>
-                @endif
+                <span>Akun rekanan &amp; tim internal diterbitkan oleh Super Administrator Training Center.</span>
             </div>
         </div>
 

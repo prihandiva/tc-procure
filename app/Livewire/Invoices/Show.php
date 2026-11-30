@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use App\Services\TransactionEmailService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -39,7 +40,7 @@ class Show extends Component
 
     public string $payment_notes = '';
 
-    public $payment_proof = null;
+    public mixed $payment_proof = null;
 
     public function mount(Invoice $invoice): void
     {
@@ -291,7 +292,7 @@ class Show extends Component
         $this->dispatch('refresh-notifications');
     }
 
-    public function render()
+    public function render(): View
     {
         Gate::authorize('view', $this->invoice);
 
@@ -301,8 +302,6 @@ class Show extends Component
         $allDeliveriesConfirmed = $unconfirmedDeliveries->isEmpty();
 
         return view('livewire.invoices.show', [
-            'isSpv' => $isSpv,
-            'isVendor' => $user->isVendor(),
             'canVerify' => $isSpv && $this->invoice->isSubmitted(),
             'canApprove' => $isSpv && $this->invoice->isSubmitted() && $allDeliveriesConfirmed,
             'canPay' => $isSpv && $this->invoice->canBePaid() && $allDeliveriesConfirmed,

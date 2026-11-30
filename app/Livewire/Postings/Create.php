@@ -11,11 +11,14 @@ use App\Models\PaymentRequest;
 use App\Models\PaymentRequestStageLog;
 use App\Models\PaymentStage;
 use App\Models\Posting;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\Features\SupportRedirects\Redirector;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
@@ -31,7 +34,7 @@ class Create extends Component
 
     public string $notes = '';
 
-    public $payment_proof = null;
+    public mixed $payment_proof = null;
 
     /** @var array<int> */
     public array $selected_pr_ids = [];
@@ -63,7 +66,7 @@ class Create extends Component
         $this->total_paid = (int) $prs->sum(fn ($pr) => (int) $pr->total_amount);
     }
 
-    public function save()
+    public function save(): RedirectResponse|Redirector
     {
         Gate::authorize('create', Posting::class);
 
@@ -132,7 +135,7 @@ class Create extends Component
             // Update each Payment Request
             foreach ($lockedPrs as $pr) {
                 $oldStageId = $pr->current_stage_id;
-                $targetStageId = $finalStage?->id ?? $oldStageId;
+                $targetStageId = $finalStage->id ?? $oldStageId;
 
                 $pr->update([
                     'posting_id' => $posting->id,
@@ -193,7 +196,7 @@ class Create extends Component
         return redirect()->route('postings.show', $posting);
     }
 
-    public function render()
+    public function render(): View
     {
         // Unposted Payment Requests
         $unpostedPrs = PaymentRequest::query()

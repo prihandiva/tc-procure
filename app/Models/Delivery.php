@@ -6,6 +6,7 @@ use App\Enums\DeliveryStatus;
 use App\Traits\BelongsToVendor;
 use App\Traits\HasAuditTrail;
 use Carbon\CarbonInterface;
+use Database\Factories\DeliveryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,9 +28,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read PurchaseOrder|null $purchaseOrder
  * @property-read float $total_qty_sent
  * @property-read float $total_qty_received
+ * @property-read int $total_amount_received
  */
 class Delivery extends Model
 {
+    /** @use HasFactory<DeliveryFactory> */
     use BelongsToVendor, HasAuditTrail, HasFactory, SoftDeletes;
 
     protected $fillable = [
@@ -62,26 +65,41 @@ class Delivery extends Model
         return $this->code;
     }
 
+    /**
+     * @return BelongsTo<PurchaseOrder, $this>
+     */
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrder::class);
     }
 
+    /**
+     * @return HasMany<DeliveryItem, $this>
+     */
     public function deliveryItems(): HasMany
     {
         return $this->hasMany(DeliveryItem::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function submitter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'submitted_by');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function confirmer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
     }
 
+    /**
+     * @return MorphMany<Document, $this>
+     */
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');
@@ -112,26 +130,11 @@ class Delivery extends Model
         return (float) $this->deliveryItems->sum('qty_received');
     }
 
-    public function getTotalAmountReceivedAttribute(): int
-    {
-        return (int) $this->deliveryItems->sum(function ($item) {
-            $unitPrice = $item->poItem->unit_price ?? 0;
-            $qty = $item->qty_received ?? $item->qty_sent;
-
-            return (int) round($qty * $unitPrice);
-        });
-    }
-
     public function hasDiscrepancy(): bool
     {
         return $this->deliveryItems->contains(function ($item) {
             return $item->qty_received !== null && (float) $item->qty_received !== (float) $item->qty_sent;
         });
-    }
-
-    public function isInvoiceable(): bool
-    {
-        return $this->isConfirmed() && $this->deliveryItems->where('is_invoiced', false)->isNotEmpty();
     }
 
     public function isFullyInvoiced(): bool
@@ -147,28 +150,5 @@ class Delivery extends Model
     public static function suggestCodeForPo(PurchaseOrder $po): string
     {
         return trim($po->po_number);
-    }
-
-    /**
-     * Generate unique sequential delivery code: DLV-YYYY-XXXXX
-     */
-    public static function generateCode(?int $year = null): string
-    {
-        $year = $year ?? (int) date('Y');
-        $prefix = "DLV-{$year}-";
-
-        $lastDelivery = static::withoutGlobalScopes()
-            ->where('code', 'like', "{$prefix}%")
-            ->orderBy('code', 'desc')
-            ->first();
-
-        if ($lastDelivery) {
-            $lastSeq = (int) substr($lastDelivery->code, strlen($prefix));
-            $nextSeq = $lastSeq + 1;
-        } else {
-            $nextSeq = 1;
-        }
-
-        return sprintf('%s%05d', $prefix, $nextSeq);
     }
 }

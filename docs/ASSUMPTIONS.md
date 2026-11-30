@@ -164,3 +164,24 @@ Dokumen ini mencatat keputusan arsitektural dan asumsi bisnis yang diambil selam
   - Total 87 test case berjalan 100% lulus (295 assertions) tanpa kegagalan.
   - Aset frontend dikompilasi bersih menggunakan Vite (`npm run build`).
   - Dokumentasi operasional dan panduan deployment lengkap tersedia pada `README.md`.
+
+
+---
+
+## 12. Penyederhanaan Alur, Siklus PO, Performa SQL & Pemeliharaan Kode (Fase 8)
+- **Tata Kelola Akun & Vendor Terpadu**:
+  - Registrasi publik dinonaktifkan (`config/fortify.php` & `CreateNewUser`), tautan daftar serta tombol demo login di luar `APP_ENV=local` disembunyikan.
+  - Halaman **Vendor & Akun Pengguna** (`App\Livewire\Vendors\Index`) digabung menjadi 1 halaman 2 tab dengan `App\Policies\UserPolicy` sehingga hanya Superadmin yang dapat menambah atau mengelola akun vendor maupun internal.
+- **Penomoran Berbagi PO & Gerbang Verifikasi DO**:
+  - `delivery_code` pada tabel `deliveries` melepas indeks unik sehingga DO dan Invoice dapat menggunakan nomor PO terkait sebagai nomor referensi, sedangkan identitas unik setiap dokumen berada pada kolom `id` (`#ID`).
+  - Invoice dapat dibuat sejak DO masih berstatus `submitted`, namun `InvoicePolicy` dan `Invoices\Show` mengunci tombol `approve` dan `recordPayment` hingga seluruh DO terkait dikonfirmasi fisik (`confirmed`) oleh TC/SPV; 3-way match Check 1 diganti menjadi pemeriksaan duplikasi baris DO (`hasDuplicateDeliveryItems()`).
+- **Siklus Hidup PO, Pembayaran & Referensi SAP**:
+  - Penambahan `PurchaseOrder::markCompletedIfEligible()`, pembatalan PO (`CANCELLED`) oleh SPV/Superadmin saat belum ada DO terkonfirmasi, serta kolom `reference_number` pada `invoice_payments` untuk mencatat nomor dokumen akuntansi SAP langsung saat pelunasan invoice.
+  - Perhitungan rekap saldo vendor dipusatkan pada `App\Services\VendorBalanceService`.
+- **Performa Query SQL & Skalabilitas**:
+  - `ProcurementQueueService::activePosWithRemainingQuotaQuery()` memindahkan penyaringan kuota PO dan `headerCounts()` ke subkueri & `COUNT` SQL tanpa hidrasi seluruh model.
+  - `Reports\Index` dan `Dashboard::renderSpvDashboard()` mengganti iterasi koleksi invoice penuh dengan agregasi `SUM` / `CASE WHEN` langsung di level database serta paginasi tabel laporan.
+- **Operasional, UX & Kualitas Kode**:
+  - `TransactionActivityNotification` mengimplementasikan `ShouldQueue`, disertai command terjadwal harian `tcprocure:send-reminders` (pukul `08:00`) di `routes/console.php`.
+  - Penambahan halaman `AuditLogs\Index` khusus Superadmin (`AuditLogPolicy`) dan tab **Riwayat Aktivitas** inline pada `PurchaseOrders\Show` untuk SPV/Superadmin.
+  - Ekstraksi duplikasi logika baris item PO dari `PurchaseOrders\Create` dan `PurchaseOrders\Edit` ke trait bersama `App\Livewire\Concerns\ManagesPurchaseOrderItems`, pembersihan tautan eksternal sidebar, serta kepatuhan penuh **PHPStan Level 7** (0 errors), **Laravel Pint**, dan **Pest** (128 passed, 2 skipped, 586 assertions).

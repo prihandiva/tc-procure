@@ -5,6 +5,7 @@ namespace App\Livewire\Deliveries;
 use App\Models\Delivery;
 use App\Models\Vendor;
 use App\Services\ProcurementQueueService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -41,7 +42,7 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public function render(ProcurementQueueService $queue)
+    public function render(ProcurementQueueService $queue): View
     {
         Gate::authorize('viewAny', Delivery::class);
 

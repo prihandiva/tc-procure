@@ -12,6 +12,8 @@ use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use App\Models\PurchaseOrder;
 use App\Services\TransactionEmailService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +21,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportRedirects\Redirector;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
@@ -35,7 +38,7 @@ class Create extends Component
 
     public string $invoice_date = '';
 
-    public $document_file = null;
+    public mixed $document_file = null;
 
     /**
      * @var array<int> IDs of delivery_items selected for this invoice
@@ -116,13 +119,16 @@ class Create extends Component
             ->get();
 
         return (int) $items->sum(function ($item) {
-            $qty = $item->qty_received ?? $item->qty_sent;
+            $qty = (float) ($item->qty_received ?? $item->qty_sent);
             $price = $item->poItem->unit_price ?? 0;
 
             return (int) round($qty * $price);
         });
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function rules(): array
     {
         return [
@@ -139,6 +145,9 @@ class Create extends Component
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function messages(): array
     {
         return [
@@ -151,7 +160,7 @@ class Create extends Component
         ];
     }
 
-    public function save()
+    public function save(): RedirectResponse|Redirector
     {
         Gate::authorize('create', Invoice::class);
         $this->invoice_number = trim($this->invoice_number);
@@ -199,8 +208,8 @@ class Create extends Component
             $totalAmount = 0;
 
             foreach ($deliveryItems as $dItem) {
-                $qty = $dItem->qty_received ?? $dItem->qty_sent;
-                $price = $dItem->poItem->unit_price;
+                $qty = (float) ($dItem->qty_received ?? $dItem->qty_sent);
+                $price = (int) ($dItem->poItem->unit_price ?? 0);
                 $lineAmount = (int) round($qty * $price);
                 $totalAmount += $lineAmount;
 
@@ -249,7 +258,7 @@ class Create extends Component
         return redirect()->route('invoices.show', $invoice);
     }
 
-    public function render()
+    public function render(): View
     {
         $user = Auth::user();
 

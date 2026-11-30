@@ -4,6 +4,7 @@ namespace App\Livewire\PaymentStages;
 
 use App\Models\AuditLog;
 use App\Models\PaymentStage;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -23,6 +24,9 @@ class Index extends Component
 
     public bool $showModal = false;
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
@@ -117,15 +121,10 @@ class Index extends Component
         );
     }
 
-    public function render()
+    public function render(): View
     {
         Gate::authorize('viewAny', PaymentStage::class);
 
-        $stages = PaymentStage::ordered()->get();
-
-        return view('livewire.payment-stages.index', [
-            'stages' => $stages,
-            'canManage' => auth()->user()->isSuperAdmin(),
-        ]);
+        return view('livewire.payment-stages.index');
     }
 }

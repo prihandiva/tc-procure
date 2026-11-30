@@ -106,14 +106,9 @@
 
             <flux:spacer />
 
-            <div class="px-2 pt-2">
-                <a href="https://github.com/prihandiva/tc-procure" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-600 dark:text-zinc-400 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
-                    <span class="flex items-center gap-2">
-                        <flux:icon icon="folder-git-2" class="size-4 text-slate-500" />
-                        GitHub Repo
-                    </span>
-                    <span class="text-[10px] text-slate-400">v1.0</span>
-                </a>
+            <div class="px-3 pt-2 text-[11px] font-medium text-slate-400 dark:text-zinc-500 flex items-center justify-between">
+                <span>TCProcure System</span>
+                <span>v1.1</span>
             </div>
 
             <div class="p-2 space-y-2">

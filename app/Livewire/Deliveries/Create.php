@@ -12,6 +12,8 @@ use App\Models\Document;
 use App\Models\PoItem;
 use App\Models\PurchaseOrder;
 use App\Services\TransactionEmailService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +21,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportRedirects\Redirector;
 use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
@@ -39,10 +42,10 @@ class Create extends Component
 
     public string $notes = '';
 
-    public $document_file = null;
+    public mixed $document_file = null;
 
     /**
-     * @var array<int, array{po_item_id: int, item_name: string, unit: string, qty_remaining: float, qty_sent: float|int, training_name: string, needed_date: string, variant_note: string}>
+     * @var array<int, array{po_item_id: int, item_name: string, unit: string, qty_remaining: float, qty_sent?: float|int|string|null, training_name: string, needed_date: string, variant_note: string}>
      */
     public array $items = [];
 
@@ -120,6 +123,9 @@ class Create extends Component
         });
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function rules(): array
     {
         return [
@@ -137,6 +143,9 @@ class Create extends Component
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function messages(): array
     {
         return [
@@ -148,7 +157,7 @@ class Create extends Component
         ];
     }
 
-    public function save()
+    public function save(): RedirectResponse|Redirector
     {
         Gate::authorize('create', Delivery::class);
 
@@ -193,7 +202,7 @@ class Create extends Component
                     ->firstOrFail();
 
                 $remaining = $poItem->qty_remaining;
-                $qtySent = (float) $itemData['qty_sent'];
+                $qtySent = (float) ($itemData['qty_sent'] ?? 0);
 
                 if ($qtySent > $remaining) {
                     throw ValidationException::withMessages([
@@ -217,7 +226,7 @@ class Create extends Component
                 DeliveryItem::create([
                     'delivery_id' => $delivery->id,
                     'po_item_id' => $itemData['po_item_id'],
-                    'qty_sent' => $itemData['qty_sent'],
+                    'qty_sent' => (float) ($itemData['qty_sent'] ?? 0),
                     'qty_received' => null, // null until SPV confirmation
                     'training_name' => $itemData['training_name'] ?: null,
                     'needed_date' => $itemData['needed_date'] ?: null,
@@ -258,7 +267,7 @@ class Create extends Component
         return redirect()->route('deliveries.show', $delivery);
     }
 
-    public function render()
+    public function render(): View
     {
         $user = Auth::user();
 

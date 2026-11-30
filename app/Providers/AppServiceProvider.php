@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -37,7 +38,11 @@ class AppServiceProvider extends ServiceProvider
     protected function configureAuthEvents(): void
     {
         Event::listen(Login::class, function (Login $event) {
-            $roleName = $event->user->role?->label() ?? 'Pengguna';
+            if (! $event->user instanceof User) {
+                return;
+            }
+
+            $roleName = $event->user->role->label();
             session()->flash('toast', [
                 'type' => 'success',
                 'title' => 'Login Berhasil!',

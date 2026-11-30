@@ -3,6 +3,7 @@
 namespace App\Livewire\Postings;
 
 use App\Models\Posting;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -16,7 +17,7 @@ class Show extends Component
 
     public Posting $posting;
 
-    public $document_file = null;
+    public mixed $document_file = null;
 
     public string $document_notes = '';
 
@@ -37,7 +38,7 @@ class Show extends Component
         abort(403, 'Fitur dinonaktifkan (maybe soon to be develop).');
     }
 
-    public function render()
+    public function render(): View
     {
         $user = Auth::user();
 

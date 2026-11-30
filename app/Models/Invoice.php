@@ -7,6 +7,7 @@ use App\Enums\InvoiceStatus;
 use App\Traits\BelongsToVendor;
 use App\Traits\HasAuditTrail;
 use Carbon\CarbonInterface;
+use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,9 +32,13 @@ use Illuminate\Support\Collection;
  * @property-read PurchaseOrder|null $purchaseOrder
  * @property-read int $effective_paid_amount
  * @property-read int $remaining_amount
+ * @property-read int $calculated_total
+ * @property-read CarbonInterface|null $due_date
+ * @property-read int $days_overdue
  */
 class Invoice extends Model
 {
+    /** @use HasFactory<InvoiceFactory> */
     use BelongsToVendor, HasAuditTrail, HasFactory, SoftDeletes;
 
     protected $fillable = [
@@ -61,32 +66,50 @@ class Invoice extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<PurchaseOrder, $this>
+     */
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrder::class);
     }
 
+    /**
+     * @return HasMany<InvoiceLine, $this>
+     */
     public function invoiceLines(): HasMany
     {
         return $this->hasMany(InvoiceLine::class);
     }
 
+    /**
+     * @return HasMany<InvoiceLine, $this>
+     */
     public function lines(): HasMany
     {
         return $this->invoiceLines();
     }
 
+    /**
+     * @return BelongsToMany<PaymentRequest, $this>
+     */
     public function paymentRequests(): BelongsToMany
     {
         return $this->belongsToMany(PaymentRequest::class, 'payment_request_invoices')
             ->withTimestamps();
     }
 
+    /**
+     * @return MorphMany<Document, $this>
+     */
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'documentable');
     }
 
+    /**
+     * @return HasMany<InvoicePayment, $this>
+     */
     public function payments(): HasMany
     {
         return $this->hasMany(InvoicePayment::class)->orderByDesc('payment_date')->orderByDesc('id');
@@ -158,11 +181,6 @@ class Invoice extends Model
      * Term of Payment (TOP) standard: 14 hari kalender
      */
     public const PAYMENT_TERMS_DAYS = 14;
-
-    /**
-     * Toleransi selisih pembulatan wajar (maksimal Rp 1.000)
-     */
-    public const ROUNDING_TOLERANCE_RUPIAH = 1000;
 
     /**
      * Tanggal jatuh tempo invoice (invoice_date + TOP)
@@ -254,19 +272,6 @@ class Invoice extends Model
     }
 
     /**
-     * Check if this vendor has another invoice with the same number (informational; allowed when using PO number)
-     */
-    public function hasDuplicateNumber(): bool
-    {
-        return static::withoutGlobalScopes()
-            ->where('vendor_id', $this->vendor_id)
-            ->where('invoice_number', $this->invoice_number)
-            ->where('id', '!=', $this->id)
-            ->whereNotIn('status', [InvoiceStatus::VOID->value, InvoiceStatus::REJECTED->value])
-            ->exists();
-    }
-
-    /**
      * 3-Way Match Check 1: Unit prices match PO locked prices (dengan toleransi pembulatan pecahan)
      */
     public function checkPriceMatch(): bool
@@ -288,13 +293,18 @@ class Invoice extends Model
     public function checkQuantityMatch(): bool
     {
         foreach ($this->invoiceLines as $line) {
-            $delivery = $line->deliveryItem->delivery;
+            $deliveryItem = $line->deliveryItem;
+            if (! $deliveryItem) {
+                return false;
+            }
+
+            $delivery = $deliveryItem->delivery;
             if ($delivery && $delivery->isRejected()) {
                 return false;
             }
 
-            $expectedQty = $line->deliveryItem->qty_received ?? $line->deliveryItem->qty_sent;
-            if ($expectedQty === null || abs((float) $line->qty - (float) $expectedQty) > 0.001) {
+            $expectedQty = $deliveryItem->qty_received ?? $deliveryItem->qty_sent;
+            if (abs((float) $line->qty - (float) $expectedQty) > 0.001) {
                 return false;
             }
         }
