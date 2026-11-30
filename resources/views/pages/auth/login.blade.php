@@ -150,8 +150,12 @@
             </form>
 
             <div class="pt-2 text-center text-xs text-slate-500 dark:text-zinc-400 border-t border-slate-100 dark:border-zinc-800">
-                <span>Belum memiliki akun rekanan? </span>
-                <flux:link :href="route('register')" wire:navigate class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Daftar Akun Baru</flux:link>
+                @if (Route::has('register'))
+                    <span>Belum memiliki akun rekanan? </span>
+                    <flux:link :href="route('register')" wire:navigate class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Daftar Akun Baru</flux:link>
+                @else
+                    <span>Akun rekanan &amp; tim internal diterbitkan oleh Super Administrator Training Center.</span>
+                @endif
             </div>
         </div>
 

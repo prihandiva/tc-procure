@@ -26,10 +26,15 @@ class Edit extends Component
     public PurchaseOrder $purchaseOrder;
 
     public string $po_number = '';
+
     public string $type = 'po';
+
     public ?int $vendor_id = null;
+
     public string $po_date = '';
+
     public string $notes = '';
+
     public $document_file = null;
 
     /**
@@ -38,7 +43,9 @@ class Edit extends Component
     public array $items = [];
 
     protected array $manuallyEditedNameRows = [];
+
     protected array $manuallyEditedUnitRows = [];
+
     protected array $manuallyEditedPriceRows = [];
 
     public function mount(PurchaseOrder $purchaseOrder): void
@@ -58,7 +65,7 @@ class Edit extends Component
 
         foreach ($purchaseOrder->poItems as $item) {
             $this->items[] = [
-                '_key' => 'db-' . $item->id,
+                '_key' => 'db-'.$item->id,
                 'id' => $item->id,
                 'item_id' => $item->item_id,
                 'item_name' => $item->item_name,
@@ -154,7 +161,7 @@ class Edit extends Component
     protected function rules(): array
     {
         return [
-            'po_number' => 'required|string|max:100|unique:purchase_orders,po_number,' . $this->purchaseOrder->id,
+            'po_number' => 'required|string|max:100|unique:purchase_orders,po_number,'.$this->purchaseOrder->id,
             'type' => 'required|in:po,non_po',
             'vendor_id' => 'required|exists:vendors,id',
             'po_date' => 'required|date',
@@ -205,6 +212,7 @@ class Edit extends Component
                     if ($item) {
                         $item->update($payload);
                         $keptIds[] = $item->id;
+
                         continue;
                     }
                 }
@@ -262,4 +270,3 @@ class Edit extends Component
         ]);
     }
 }
-

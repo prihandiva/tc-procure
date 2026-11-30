@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ReportExportController;
+use App\Livewire\AuditLogs\Index as AuditLogsIndex;
 use App\Livewire\Dashboard\Dashboard;
 use App\Livewire\Deliveries\Create as DeliveryCreate;
 use App\Livewire\Deliveries\Index as DeliveriesIndex;
@@ -68,6 +69,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('vendors', VendorsIndex::class)->name('vendors.index');
     Route::get('items', ItemsIndex::class)->name('items.index');
     Route::get('payment-stages', PaymentStagesIndex::class)->name('payment-stages.index');
+    Route::get('audit-logs', AuditLogsIndex::class)->name('audit-logs.index');
 
     // Bantuan & Panduan
     Route::get('help', HelpIndex::class)->name('help');

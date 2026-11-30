@@ -22,4 +22,3 @@ class PostingFactory extends Factory
         ];
     }
 }
-

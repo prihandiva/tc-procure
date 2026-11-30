@@ -11,7 +11,7 @@
                 <th style="width: 85px;" class="text-right">Diterima Fisik (Rp)</th>
                 <th style="width: 85px;" class="text-right">Sisa Kuota (Rp)</th>
                 <th style="width: 85px;" class="text-right">Ditagihkan (Rp)</th>
-                <th style="width: 85px;" class="text-right">Lunas SAP (Rp)</th>
+                <th style="width: 85px;" class="text-right">Sudah Dibayar (Rp)</th>
                 <th style="width: 85px;" class="text-right">Sisa Hutang (Rp)</th>
             </tr>
         </thead>

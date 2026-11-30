@@ -20,4 +20,3 @@ enum UserRole: string
         };
     }
 }
-

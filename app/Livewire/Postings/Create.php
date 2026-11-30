@@ -5,6 +5,7 @@ namespace App\Livewire\Postings;
 use App\Enums\DocumentType;
 use App\Enums\InvoiceStatus;
 use App\Models\AuditLog;
+use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\PaymentRequest;
 use App\Models\PaymentRequestStageLog;
@@ -23,9 +24,13 @@ class Create extends Component
     use WithFileUploads;
 
     public string $document_number = '';
+
     public string $posting_date = '';
+
     public int $total_paid = 0;
+
     public string $notes = '';
+
     public $payment_proof = null;
 
     /** @var array<int> */
@@ -47,6 +52,7 @@ class Create extends Component
     {
         if (empty($this->selected_pr_ids)) {
             $this->total_paid = 0;
+
             return;
         }
 
@@ -105,7 +111,7 @@ class Create extends Component
             // Save file if uploaded
             if ($this->payment_proof) {
                 $path = $this->payment_proof->store('documents/postings', 'local');
-                \App\Models\Document::create([
+                Document::create([
                     'documentable_type' => Posting::class,
                     'documentable_id' => $posting->id,
                     'type' => DocumentType::PAYMENT_PROOF,
@@ -201,4 +207,3 @@ class Create extends Component
         ]);
     }
 }
-

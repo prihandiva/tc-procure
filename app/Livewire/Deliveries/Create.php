@@ -11,6 +11,7 @@ use App\Models\DeliveryItem;
 use App\Models\Document;
 use App\Models\PoItem;
 use App\Models\PurchaseOrder;
+use App\Services\TransactionEmailService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -26,12 +27,18 @@ class Create extends Component
     use WithFileUploads;
 
     public ?int $purchase_order_id = null;
+
     public string $code = '';
+
     #[Locked]
     public string $auto_filled_code = '';
+
     public string $delivery_date = '';
+
     public string $vendor_do_number = '';
+
     public string $notes = '';
+
     public $document_file = null;
 
     /**
@@ -117,7 +124,7 @@ class Create extends Component
     {
         return [
             'purchase_order_id' => 'required|exists:purchase_orders,id',
-            'code' => 'required|string|max:100|unique:deliveries,code',
+            'code' => 'required|string|max:100',
             'delivery_date' => 'required|date',
             'vendor_do_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:1000',
@@ -135,7 +142,6 @@ class Create extends Component
         return [
             'purchase_order_id.required' => 'Silakan pilih Purchase Order terlebih dahulu.',
             'code.required' => 'Nomor surat pengiriman (DO) wajib diisi.',
-            'code.unique' => 'Nomor surat pengiriman (DO) ini sudah digunakan. Silakan ubah atau tambahkan akhiran (misal: -2) untuk pengiriman bertahap.',
             'delivery_date.required' => 'Tanggal pengiriman wajib diisi.',
             'document_file.mimes' => 'Format file dokumen DO harus PDF, JPG, JPEG, atau PNG.',
             'document_file.max' => 'Ukuran file dokumen maksimal 5 MB.',
@@ -168,10 +174,16 @@ class Create extends Component
             ]);
         }
 
-        return DB::transaction(function () use ($sentItems) {
+        $delivery = DB::transaction(function () use ($sentItems) {
             // Lock PO and PO items to prevent race conditions (section 8)
             $po = PurchaseOrder::where('id', $this->purchase_order_id)->lockForUpdate()->firstOrFail();
             Gate::authorize('view', $po);
+
+            if ($po->status !== PoStatus::ACTIVE) {
+                throw ValidationException::withMessages([
+                    'purchase_order_id' => 'Hanya Purchase Order berstatus Aktif yang dapat menerima pengiriman (DO).',
+                ]);
+            }
 
             // Validate against current remaining quantities with lock
             foreach ($sentItems as $itemData) {
@@ -236,10 +248,14 @@ class Create extends Component
                 'total_qty_sent' => $delivery->total_qty_sent,
             ]);
 
-            session()->flash('success', "Pengiriman {$delivery->code} berhasil diajukan dan menunggu konfirmasi SPV.");
-
-            return redirect()->route('deliveries.show', $delivery);
+            return $delivery;
         });
+
+        app(TransactionEmailService::class)->notifyDeliveryCreated($delivery, Auth::user());
+
+        session()->flash('success', "Pengiriman {$delivery->code} berhasil diajukan dan menunggu konfirmasi SPV.");
+
+        return redirect()->route('deliveries.show', $delivery);
     }
 
     public function render()
@@ -248,7 +264,7 @@ class Create extends Component
 
         // Vendor only sees their vendor's active POs; SPV sees all active POs
         $availablePos = PurchaseOrder::query()
-            ->whereIn('status', [PoStatus::ACTIVE->value, PoStatus::DRAFT->value])
+            ->where('status', PoStatus::ACTIVE->value)
             ->when($user->isVendor(), fn ($q) => $q->where('vendor_id', $user->vendor_id))
             ->with(['vendor', 'poItems'])
             ->latest('po_date')
@@ -260,4 +276,3 @@ class Create extends Component
         ]);
     }
 }
-

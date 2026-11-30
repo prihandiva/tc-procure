@@ -10,6 +10,9 @@
                     <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                         {{ $purchaseOrder->po_number }}
                     </h1>
+                    <flux:badge size="sm" :color="$purchaseOrder->status->badgeColor()">
+                        {{ $purchaseOrder->status->label() }}
+                    </flux:badge>
                     @if ($purchaseOrder->type->value === 'non_po')
                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/60">
                             Non-PO
@@ -48,6 +51,20 @@
                     <flux:icon icon="pencil-square" class="size-3.5" />
                     <span>Ubah PO</span>
                 </a>
+            @endif
+
+            @if ($canComplete)
+                <button type="button" wire:click="completePurchaseOrder" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl shadow-xs transition cursor-pointer">
+                    <flux:icon icon="check-circle" class="size-3.5" />
+                    <span>Tandai Selesai</span>
+                </button>
+            @endif
+
+            @if ($canCancel)
+                <button type="button" wire:click="$set('showCancelModal', true)" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold text-rose-700 bg-rose-50 rounded-xl border border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300 transition shadow-2xs cursor-pointer">
+                    <flux:icon icon="x-circle" class="size-3.5" />
+                    <span>Batalkan PO</span>
+                </button>
             @endif
 
             @if ($isVendor && $purchaseOrder->status->value === 'active' && $purchaseOrder->total_qty_remaining > 0)
@@ -358,6 +375,41 @@
                     Berkas Terlampir (Tersimpan Aman di Storage)
                 </div>
                 <x-document-preview-card :documents="$purchaseOrder->documents" />
+            </div>
+        </div>
+    @endif
+
+    @if ($showCancelModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-800 w-full max-w-md p-6 space-y-4">
+                <div class="flex items-center gap-3 text-rose-600">
+                    <div class="flex size-10 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                        <flux:icon icon="exclamation-triangle" class="size-5" />
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900 dark:text-white">
+                            Batalkan PO {{ $purchaseOrder->po_number }}
+                        </h3>
+                        <p class="text-xs text-slate-400">PO yang dibatalkan tidak dapat menerima pengiriman baru</p>
+                    </div>
+                </div>
+
+                <form wire:submit="cancelPurchaseOrder" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-zinc-300 mb-1.5">Alasan Pembatalan *</label>
+                        <textarea wire:model="cancel_reason" rows="3" placeholder="contoh: Pelatihan dibatalkan / revisi pengadaan..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl dark:bg-zinc-800 dark:border-zinc-700 dark:text-white focus:ring-2 focus:ring-rose-500 focus:outline-hidden"></textarea>
+                        @error('cancel_reason') <span class="text-xs text-rose-600 mt-1 block font-medium">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="flex justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                        <button type="button" wire:click="$set('showCancelModal', false)" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200 transition dark:bg-zinc-800 dark:text-zinc-300 cursor-pointer">
+                            Tutup
+                        </button>
+                        <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 rounded-xl shadow-xs transition cursor-pointer">
+                            Konfirmasi Batal PO
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif

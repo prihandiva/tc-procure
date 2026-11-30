@@ -22,4 +22,3 @@ class PaymentStageFactory extends Factory
         ];
     }
 }
-

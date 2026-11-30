@@ -2,11 +2,7 @@
 
 use App\Enums\DeliveryStatus;
 use App\Enums\DocumentType;
-use App\Enums\InvoiceStatus;
 use App\Enums\ItemType;
-use App\Enums\PoStatus;
-use App\Enums\PoType;
-use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\Delivery;
 use App\Models\DeliveryItem;
@@ -218,4 +214,3 @@ test('vendor global scope isolates data between different vendors', function () 
 
     expect(PurchaseOrder::count())->toBe(2);
 });
-

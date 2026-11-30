@@ -55,7 +55,7 @@
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                                 <span class="size-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                {{ $isVendor ? 'DO Menunggu Verifikasi TC' : 'DO Masuk Menunggu Verifikasi' }} ({{ $pendingDos->count() }})
+                                {{ $isVendor ? 'DO Menunggu Verifikasi TC' : 'DO Masuk Menunggu Verifikasi' }} ({{ $counts['pending_dos'] ?? $pendingDos->count() }})
                             </span>
                             <a href="{{ route('deliveries.index') }}" @click="open = false" wire:navigate class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Lihat Daftar</a>
                         </div>
@@ -83,7 +83,7 @@
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
                                 <span class="size-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-                                {{ $isVendor ? 'Invoice Proses / Revisi' : 'Invoice Masuk Menunggu Verifikasi' }} ({{ $pendingInvoices->count() }})
+                                {{ $isVendor ? 'Invoice Proses / Revisi' : 'Invoice Masuk Menunggu Verifikasi' }} ({{ $counts['pending_invoices'] ?? $pendingInvoices->count() }})
                             </span>
                             <a href="{{ route('invoices.index') }}" @click="open = false" wire:navigate class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Lihat Daftar</a>
                         </div>
@@ -110,12 +110,12 @@
                     </div>
                 @endif
 
-                <!-- 3. DO Terkonfirmasi Siap Dibuatkan Invoice (Untuk Vendor & TC) -->
-                @if ($readyInvoices->isNotEmpty())
+                <!-- 3. DO Siap Dibuatkan Invoice (Untuk Vendor) -->
+                @if ($isVendor && $readyInvoices->isNotEmpty())
                     <div class="p-3 space-y-2">
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
-                                Siap Dibuatkan Invoice ({{ $readyInvoices->count() }} PO)
+                                Siap Dibuatkan Invoice ({{ $counts['ready_invoices'] ?? $readyInvoices->count() }} PO)
                             </span>
                             <a href="{{ route('invoices.index') }}" @click="open = false" wire:navigate class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Menu Invoice</a>
                         </div>
@@ -125,7 +125,7 @@
                                     <div class="min-w-0">
                                         <div class="font-mono font-bold text-slate-900 dark:text-white truncate">PO {{ $entry['po']->po_number }}</div>
                                         <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                                            {{ $entry['deliveries_count'] }} DO Terkonfirmasi &bull; Rp {{ number_format($entry['estimated_amount'], 0, ',', '.') }}
+                                            {{ $entry['deliveries_count'] }} DO Siap Tagih &bull; Rp {{ number_format($entry['estimated_amount'], 0, ',', '.') }}
                                         </div>
                                     </div>
                                     <span class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">Buat Invoice &rarr;</span>
@@ -135,25 +135,25 @@
                     </div>
                 @endif
 
-                <!-- 4. Invoice Approved Siap Dibuatkan PR (Khusus Tim TC / SPV) -->
-                @if (! $isVendor && $readyForPrInvoices->isNotEmpty())
+                <!-- 4. Invoice Menunggu Pembayaran SPV (Khusus Tim TC / SPV) -->
+                @if (! $isVendor && $readyForPaymentInvoices->isNotEmpty())
                     <div class="p-3 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-400">
-                                Siap Dibuatkan Payment Request ({{ $readyForPrInvoices->count() }})
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                Invoice Menunggu Pembayaran SPV ({{ $counts['ready_for_payment'] ?? $readyForPaymentInvoices->count() }})
                             </span>
-                            <a href="{{ route('payment-requests.index') }}" @click="open = false" wire:navigate class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Menu PR</a>
+                            <a href="{{ route('invoices.index') }}" @click="open = false" wire:navigate class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Menu Invoice</a>
                         </div>
                         <div class="space-y-1.5">
-                            @foreach ($readyForPrInvoices->take(3) as $inv)
-                                <a href="{{ route('payment-requests.create', ['invoice_id' => $inv->id]) }}" @click="open = false" wire:navigate class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-zinc-800/80 border border-slate-200/80 dark:border-zinc-700 hover:border-purple-400 transition">
+                            @foreach ($readyForPaymentInvoices->take(3) as $inv)
+                                <a href="{{ route('invoices.show', $inv) }}" @click="open = false" wire:navigate class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-zinc-800/80 border border-slate-200/80 dark:border-zinc-700 hover:border-emerald-400 transition">
                                     <div class="min-w-0">
                                         <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ $inv->invoice_number }}</div>
                                         <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                                            {{ $inv->vendor->name }} &bull; Rp {{ number_format($inv->total_amount, 0, ',', '.') }}
+                                            {{ $inv->vendor->name }} &bull; Sisa: Rp {{ number_format($inv->remaining_amount, 0, ',', '.') }}
                                         </div>
                                     </div>
-                                    <span class="text-[11px] font-bold text-purple-600 dark:text-purple-400 shrink-0">Buat PR &rarr;</span>
+                                    <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">Bayar &rarr;</span>
                                 </a>
                             @endforeach
                         </div>
@@ -165,7 +165,7 @@
                     <div class="p-3 space-y-2">
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                                {{ $isVendor ? 'PO Masuk / Siap Kirim DO' : 'PO Aktif Sisa Kuota Kirim' }} ({{ $incomingPos->count() }})
+                                {{ $isVendor ? 'PO Masuk / Siap Kirim DO' : 'PO Aktif Sisa Kuota Kirim' }} ({{ $counts['incoming_pos'] ?? $incomingPos->count() }})
                             </span>
                             <a href="{{ route('purchase-orders.index') }}" @click="open = false" wire:navigate class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Daftar PO</a>
                         </div>

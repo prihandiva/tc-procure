@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\InvoiceStatus;
 use App\Livewire\Help\Index as HelpIndex;
 use App\Models\Invoice;
 use App\Models\PurchaseOrder;
@@ -58,7 +59,7 @@ test('invoice model supports due date calculation and overdue detection', functi
         'vendor_id' => $vendor->id,
         'purchase_order_id' => $po->id,
         'invoice_date' => now()->subDays(20),
-        'status' => \App\Enums\InvoiceStatus::SUBMITTED,
+        'status' => InvoiceStatus::SUBMITTED,
     ]);
 
     expect($overdueInvoice->due_date)->not->toBeNull()
@@ -70,7 +71,7 @@ test('invoice model supports due date calculation and overdue detection', functi
         'vendor_id' => $vendor->id,
         'purchase_order_id' => $po->id,
         'invoice_date' => now(),
-        'status' => \App\Enums\InvoiceStatus::SUBMITTED,
+        'status' => InvoiceStatus::SUBMITTED,
     ]);
 
     expect($recentInvoice->isOverdue())->toBeFalse()

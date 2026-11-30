@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -27,7 +28,7 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
-            'role' => \App\Enums\UserRole::SPV,
+            'role' => UserRole::SPV,
             'vendor_id' => null,
             'is_active' => true,
             'email_verified_at' => now(),
@@ -42,7 +43,7 @@ class UserFactory extends Factory
     public function superadmin(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => \App\Enums\UserRole::SUPERADMIN,
+            'role' => UserRole::SUPERADMIN,
             'vendor_id' => null,
         ]);
     }
@@ -50,7 +51,7 @@ class UserFactory extends Factory
     public function spv(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => \App\Enums\UserRole::SPV,
+            'role' => UserRole::SPV,
             'vendor_id' => null,
         ]);
     }
@@ -58,7 +59,7 @@ class UserFactory extends Factory
     public function vendor(?int $vendorId = null): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => \App\Enums\UserRole::VENDOR,
+            'role' => UserRole::VENDOR,
             'vendor_id' => $vendorId,
         ]);
     }

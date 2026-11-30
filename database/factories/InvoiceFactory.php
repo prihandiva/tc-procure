@@ -36,9 +36,10 @@ class InvoiceFactory extends Factory
 
     public function paid(): static
     {
-        return $this->state(fn () => [
+        return $this->state(fn (array $attributes) => [
             'status' => InvoiceStatus::PAID,
+            'paid_amount' => (int) ($attributes['total_amount'] ?? 150000),
+            'paid_at' => now(),
         ]);
     }
 }
-

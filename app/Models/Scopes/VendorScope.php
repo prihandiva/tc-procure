@@ -22,4 +22,3 @@ class VendorScope implements Scope
         }
     }
 }
-

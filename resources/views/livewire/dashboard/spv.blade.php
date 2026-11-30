@@ -93,25 +93,25 @@
                 </div>
             </div>
 
-            {{-- Payment Request Aktif / Menunggu Posting --}}
+            {{-- Invoice Belum Lunas / Menunggu Pembayaran SPV --}}
             <div class="relative overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 border border-sky-200/80 dark:border-sky-900/40 p-5 shadow-xs hover:shadow-md transition">
                 <div class="absolute top-0 left-0 h-1 w-full bg-gradient-to-r from-sky-500 to-sky-400"></div>
                 <div class="flex items-start justify-between">
                     <div class="space-y-1">
-                        <span class="text-xs font-semibold uppercase text-sky-700 dark:text-sky-400">PR Dalam Proses (Belum Posting)</span>
+                        <span class="text-xs font-semibold uppercase text-sky-700 dark:text-sky-400">Invoice Menunggu Pembayaran</span>
                         <div class="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                            {{ $unpostedPrsCount }}
+                            {{ $unpaidInvoicesCount }}
                         </div>
-                        <p class="text-xs text-slate-500 dark:text-zinc-400">Proses persetujuan & antrean kasir</p>
+                        <p class="text-xs text-slate-500 dark:text-zinc-400">Tagihan aktif belum lunas dibayar</p>
                     </div>
                     <div class="flex size-11 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200/50 dark:border-sky-900/50">
                         <flux:icon icon="banknotes" class="size-5" />
                     </div>
                 </div>
                 <div class="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
-                    <span class="text-[11px] text-sky-700 dark:text-sky-400 font-medium">Tahapan persetujuan aktif</span>
-                    <a href="{{ route('payment-requests.index', ['posting_status' => 'unposted']) }}" wire:navigate class="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400">
-                        <span>Lihat Berkas</span>
+                    <span class="text-[11px] text-sky-700 dark:text-sky-400 font-medium">Pembayaran langsung oleh SPV</span>
+                    <a href="{{ route('invoices.index') }}" wire:navigate class="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400">
+                        <span>Bayar Invoice</span>
                         <flux:icon icon="arrow-right" class="size-3.5" />
                     </a>
                 </div>
@@ -189,19 +189,19 @@
             </div>
         </div>
 
-        {{-- KPI 4: Total Lunas SAP Posting --}}
+        {{-- KPI 4: Total Pembayaran Invoice --}}
         <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-5 shadow-xs hover:shadow-md transition">
             <div class="flex items-center justify-between text-xs font-semibold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
-                <span>Total Lunas SAP</span>
+                <span>Total Dibayar SPV</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/50">
-                    Lunas
+                    Terbayar
                 </span>
             </div>
             <div class="mt-3">
                 <div class="text-2xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
                     Rp {{ number_format($totalPaidValue, 0, ',', '.') }}
                 </div>
-                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Pelunasan riil tercatat di SAP</p>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Pembayaran invoice tercatat oleh SPV</p>
             </div>
             <div class="mt-4">
                 <div class="h-1.5 w-full rounded-full bg-indigo-100 dark:bg-indigo-950/40 overflow-hidden">
@@ -239,7 +239,7 @@
                         <th class="px-4 py-3.5 text-right">Diterima Fisik</th>
                         <th class="px-4 py-3.5 text-right">Sisa Kuota</th>
                         <th class="px-4 py-3.5 text-right">Total Ditagih</th>
-                        <th class="px-4 py-3.5 text-right">Lunas SAP</th>
+                        <th class="px-4 py-3.5 text-right">Sudah Dibayar</th>
                         <th class="px-5 py-3.5 text-right">Sisa Tagihan</th>
                     </tr>
                 </thead>

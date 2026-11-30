@@ -29,7 +29,7 @@ class PostingPolicy
 
     public function create(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->isSpv();
+        return false;
     }
 
     public function delete(User $user, Posting $posting): bool
@@ -37,4 +37,3 @@ class PostingPolicy
         return false;
     }
 }
-

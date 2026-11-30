@@ -178,15 +178,14 @@
                                     <span class="text-[10px] opacity-80">3-Way Match & TOP</span>
                                 </button>
 
-                                <button
-                                    type="button"
-                                    @click="reportType = 'postings'; status = 'all'"
-                                    :class="reportType === 'postings' ? 'bg-indigo-600 text-white font-bold border-indigo-600 shadow-2xs' : 'bg-slate-50 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:bg-slate-100'"
-                                    class="p-2.5 rounded-xl border text-xs text-left transition cursor-pointer flex flex-col gap-0.5"
+                                <div
+                                    aria-disabled="true"
+                                    title="maybe soon to be develop"
+                                    class="p-2.5 rounded-xl border text-xs text-left flex flex-col gap-0.5 bg-slate-100/70 dark:bg-zinc-800/40 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700 opacity-75 cursor-not-allowed select-none"
                                 >
                                     <span class="font-extrabold">💳 Dokumen SAP</span>
-                                    <span class="text-[10px] opacity-80">Realisasi Pelunasan</span>
-                                </button>
+                                    <span class="text-[10px] italic text-amber-600 dark:text-amber-400">maybe soon to be develop</span>
+                                </div>
 
                                 @if (! $isVendor)
                                     <button
@@ -309,7 +308,7 @@
                                     <option value="all">Semua Status (Tanpa Filter Status)</option>
                                     <option value="submitted">Diajukan (Menunggu Tim TC)</option>
                                     <option value="approved">Disetujui Tim TC</option>
-                                    <option value="in_payment">Dalam Proses Pembayaran</option>
+                                    <option value="in_payment">Dibayar Sebagian</option>
                                     <option value="paid">Lunas (Paid)</option>
                                     <option value="rejected">Ditolak</option>
                                 </select>

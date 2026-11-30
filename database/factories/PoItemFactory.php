@@ -26,4 +26,3 @@ class PoItemFactory extends Factory
         ];
     }
 }
-

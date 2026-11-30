@@ -3,10 +3,12 @@
 namespace App\Livewire\PurchaseOrders;
 
 use App\Enums\DocumentType;
+use App\Enums\PoStatus;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\PurchaseOrder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -20,8 +22,14 @@ class Show extends Component
     public PurchaseOrder $purchaseOrder;
 
     public string $activeTab = 'items'; // items | deliveries | invoices | documents
+
     public $new_document = null;
+
     public string $document_type = 'po';
+
+    public bool $showCancelModal = false;
+
+    public string $cancel_reason = '';
 
     public function mount(PurchaseOrder $purchaseOrder): void
     {
@@ -66,14 +74,82 @@ class Show extends Component
         session()->flash('success', 'Dokumen berhasil diunggah dan disimpan di private storage.');
     }
 
+    public function completePurchaseOrder(): void
+    {
+        Gate::authorize('complete', $this->purchaseOrder);
+
+        DB::transaction(function () {
+            $lockedPo = PurchaseOrder::where('id', $this->purchaseOrder->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedPo->status !== PoStatus::ACTIVE) {
+                return;
+            }
+
+            $oldStatus = $lockedPo->status->value;
+            $lockedPo->update(['status' => PoStatus::COMPLETED]);
+
+            AuditLog::log('completed', $lockedPo, [
+                'po_number' => $lockedPo->po_number,
+                'status' => PoStatus::COMPLETED->value,
+            ], [
+                'status' => $oldStatus,
+            ]);
+        });
+
+        $this->purchaseOrder->refresh();
+        session()->flash('success', "Purchase Order {$this->purchaseOrder->po_number} ditandai Selesai.");
+    }
+
+    public function cancelPurchaseOrder(): void
+    {
+        Gate::authorize('cancel', $this->purchaseOrder);
+
+        $this->validate([
+            'cancel_reason' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'cancel_reason.required' => 'Alasan pembatalan PO wajib diisi.',
+            'cancel_reason.min' => 'Alasan pembatalan PO minimal 5 karakter.',
+        ]);
+
+        DB::transaction(function () {
+            $lockedPo = PurchaseOrder::where('id', $this->purchaseOrder->id)->lockForUpdate()->firstOrFail();
+            $oldStatus = $lockedPo->status->value;
+            $reason = trim($this->cancel_reason);
+            $updatedNotes = $lockedPo->notes
+                ? $lockedPo->notes."\n\n[Dibatalkan]: ".$reason
+                : '[Dibatalkan]: '.$reason;
+
+            $lockedPo->update([
+                'status' => PoStatus::CANCELLED,
+                'notes' => $updatedNotes,
+            ]);
+
+            AuditLog::log('cancelled', $lockedPo, [
+                'po_number' => $lockedPo->po_number,
+                'status' => PoStatus::CANCELLED->value,
+                'reason' => $reason,
+            ], [
+                'status' => $oldStatus,
+            ]);
+        });
+
+        $this->showCancelModal = false;
+        $this->cancel_reason = '';
+        $this->purchaseOrder->refresh();
+        session()->flash('success', "Purchase Order {$this->purchaseOrder->po_number} telah dibatalkan.");
+    }
+
     public function render()
     {
         Gate::authorize('view', $this->purchaseOrder);
 
+        $user = Auth::user();
+
         return view('livewire.purchase-orders.show', [
-            'isVendor' => Auth::user()->isVendor(),
-            'canEdit' => $this->purchaseOrder->canBeEdited() && (Auth::user()->isSuperAdmin() || Auth::user()->isSpv()),
+            'isVendor' => $user->isVendor(),
+            'canEdit' => $this->purchaseOrder->canBeEdited() && ($user->isSuperAdmin() || $user->isSpv()),
+            'canComplete' => $user->can('complete', $this->purchaseOrder),
+            'canCancel' => $user->can('cancel', $this->purchaseOrder),
         ]);
     }
 }
-

@@ -46,4 +46,3 @@ class ReportExportController extends Controller
         return $this->reportExportService->generatePdf($reportType, $filters, $user, $inline);
     }
 }
-

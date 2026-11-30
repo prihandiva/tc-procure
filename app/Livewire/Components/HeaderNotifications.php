@@ -23,35 +23,41 @@ class HeaderNotifications extends Component
             return view('livewire.components.header-notifications', [
                 'isVendor' => false,
                 'totalCount' => 0,
+                'counts' => [
+                    'incoming_pos' => 0,
+                    'pending_dos' => 0,
+                    'ready_invoices' => 0,
+                    'pending_invoices' => 0,
+                    'ready_for_payment' => 0,
+                    'total' => 0,
+                ],
                 'incomingPos' => collect(),
                 'pendingDos' => collect(),
                 'readyInvoices' => collect(),
                 'pendingInvoices' => collect(),
-                'readyForPrInvoices' => collect(),
+                'readyForPaymentInvoices' => collect(),
             ]);
         }
 
         $isVendor = $user->isVendor();
 
-        $incomingPos = $queue->readyForDeliveryPos($user);
-        $pendingDos = $queue->pendingVerificationDeliveries($user);
-        $readyInvoices = $queue->readyForInvoicingPos($user);
-        $pendingInvoices = $queue->pendingVerificationInvoices($user);
-        $readyForPrInvoices = $isVendor ? collect() : $queue->readyForPaymentRequestInvoices($user);
+        $incomingPos = $queue->readyForDeliveryPos($user, limit: 5);
+        $pendingDos = $queue->pendingVerificationDeliveries($user, limit: 5);
+        $readyInvoices = $isVendor ? $queue->readyForInvoicingPos($user, limit: 5) : collect();
+        $pendingInvoices = $queue->pendingVerificationInvoices($user, limit: 5);
+        $readyForPaymentInvoices = $isVendor ? collect() : $queue->readyForPaymentInvoices($user, limit: 5);
 
-        $totalCount = $isVendor
-            ? ($incomingPos->count() + $pendingDos->count() + $readyInvoices->count() + $pendingInvoices->count())
-            : ($incomingPos->count() + $pendingDos->count() + $pendingInvoices->count() + $readyForPrInvoices->count());
+        $counts = $queue->headerCounts($user);
 
         return view('livewire.components.header-notifications', [
             'isVendor' => $isVendor,
-            'totalCount' => $totalCount,
+            'totalCount' => $counts['total'],
+            'counts' => $counts,
             'incomingPos' => $incomingPos,
             'pendingDos' => $pendingDos,
             'readyInvoices' => $readyInvoices,
             'pendingInvoices' => $pendingInvoices,
-            'readyForPrInvoices' => $readyForPrInvoices,
+            'readyForPaymentInvoices' => $readyForPaymentInvoices,
         ]);
     }
 }
-

@@ -29,12 +29,12 @@ class PaymentRequestPolicy
 
     public function create(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->isSpv();
+        return false;
     }
 
     public function updateStage(User $user, PaymentRequest $paymentRequest): bool
     {
-        return ($user->isSuperAdmin() || $user->isSpv()) && ! $paymentRequest->isPosted();
+        return false;
     }
 
     public function delete(User $user, PaymentRequest $paymentRequest): bool
@@ -42,4 +42,3 @@ class PaymentRequestPolicy
         return false;
     }
 }
-

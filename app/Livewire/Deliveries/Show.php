@@ -5,8 +5,8 @@ namespace App\Livewire\Deliveries;
 use App\Enums\DeliveryStatus;
 use App\Models\AuditLog;
 use App\Models\Delivery;
-use App\Models\DeliveryItem;
 use App\Models\PoItem;
+use App\Services\TransactionEmailService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +21,9 @@ class Show extends Component
 
     // SPV Confirmation inputs
     public array $receivedQuantities = [];
+
     public bool $showRejectModal = false;
+
     public string $reject_reason = '';
 
     public function mount(Delivery $delivery): void
@@ -67,8 +69,15 @@ class Show extends Component
             foreach ($this->delivery->deliveryItems as $item) {
                 $qtyReceived = (float) ($this->receivedQuantities[$item->id] ?? $item->qty_sent);
 
-                // Lock PO Item to check over-delivery if received exceeds ordered
+                // Lock PO Item to check over-delivery if received exceeds remaining PO quota
                 $poItem = PoItem::where('id', $item->po_item_id)->lockForUpdate()->firstOrFail();
+                $remainingQuota = $poItem->qty_remaining;
+
+                if ($qtyReceived > $remainingQuota + 0.0001) {
+                    throw ValidationException::withMessages([
+                        "receivedQuantities.{$item->id}" => "Kuantitas diterima untuk {$poItem->item_name} ({$qtyReceived} {$poItem->unit}) melebihi sisa kuota PO ({$remainingQuota} {$poItem->unit}).",
+                    ]);
+                }
 
                 $item->update([
                     'qty_received' => $qtyReceived,
@@ -87,10 +96,13 @@ class Show extends Component
                 'has_discrepancy' => $lockedDelivery->hasDiscrepancy(),
             ]);
 
+            $lockedDelivery->purchaseOrder?->markCompletedIfEligible();
+
             session()->flash('success', "Penerimaan pengiriman {$lockedDelivery->code} berhasil dikonfirmasi. Kuota sisa PO telah diperbarui.");
         });
 
         $this->delivery->refresh();
+        app(TransactionEmailService::class)->notifyDeliveryConfirmed($this->delivery, Auth::user());
         $this->dispatch('refresh-notifications');
     }
 
@@ -138,6 +150,7 @@ class Show extends Component
 
         $this->showRejectModal = false;
         $this->delivery->refresh();
+        app(TransactionEmailService::class)->notifyDeliveryRejected($this->delivery, Auth::user());
         $this->dispatch('refresh-notifications');
     }
 
@@ -154,4 +167,3 @@ class Show extends Component
         ]);
     }
 }
-

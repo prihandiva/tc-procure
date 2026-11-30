@@ -46,4 +46,3 @@ class DocumentPolicy
         return $user->isSuperAdmin() || $user->isSpv();
     }
 }
-

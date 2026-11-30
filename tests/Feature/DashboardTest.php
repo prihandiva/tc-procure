@@ -88,7 +88,7 @@ test('vendor sees dedicated vendor dashboard with active POs and uninvoiced deli
     Livewire::actingAs($vendorUser)
         ->test(Dashboard::class)
         ->assertSee('Portal Rekanan: CV Berkah Snack')
-        ->assertSee('Pengiriman Anda Telah Diterima SPV dan Siap Ditagihkan!')
+        ->assertSee('Pengiriman Anda Siap Ditagihkan!')
         ->assertSee('PO-BERKAH-001')
         ->assertSee('DLV-2026-00002');
 });
@@ -142,4 +142,23 @@ test('spv dashboard correctly displays delivered value when delivery is confirme
     Livewire::actingAs($spv)
         ->test(Dashboard::class)
         ->assertSee('Rp 400.000');
+});
+
+test('spv dashboard reflects direct invoice payments in total paid value', function () {
+    $spv = User::factory()->spv()->create();
+    $vendor = Vendor::factory()->create(['name' => 'CV Pembayaran Langsung']);
+    $po = PurchaseOrder::factory()->create(['vendor_id' => $vendor->id, 'status' => PoStatus::ACTIVE]);
+
+    Invoice::factory()->create([
+        'vendor_id' => $vendor->id,
+        'purchase_order_id' => $po->id,
+        'total_amount' => 750000,
+        'paid_amount' => 450000,
+        'status' => InvoiceStatus::IN_PAYMENT,
+    ]);
+
+    Livewire::actingAs($spv)
+        ->test(Dashboard::class)
+        ->assertSee('Invoice Menunggu Pembayaran')
+        ->assertSee('Rp 450.000');
 });

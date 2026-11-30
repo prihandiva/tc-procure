@@ -46,4 +46,3 @@ class PaymentStage extends Model
         return $this->hasMany(PaymentRequest::class, 'current_stage_id');
     }
 }
-

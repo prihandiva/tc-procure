@@ -53,4 +53,3 @@ class Item extends Model
         return $this->hasMany(PoItem::class);
     }
 }
-

@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -17,36 +19,36 @@ class DatabaseSeeder extends Seeder
     {
         // Seed Users with simple usernames requested
         User::updateOrCreate(
-            ['email' => 'admin@tcprocure.test'],
+            ['username' => 'superadmin'],
             [
-                'username' => 'superadmin',
-                'name' => 'Super Administrator',    
-                'role' => \App\Enums\UserRole::SUPERADMIN,
-                'password' => \Illuminate\Support\Facades\Hash::make('password'),
+                'email' => 'admin@tcprocure.test',
+                'name' => 'Super Administrator',
+                'role' => UserRole::SUPERADMIN,
+                'password' => Hash::make('password'),
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]
         );
 
         User::updateOrCreate(
-            ['email' => 'spv@tcprocure.test'],
+            ['username' => 'tc'],
             [
-                'username' => 'tc',
+                'email' => 'bliskyway@gmail.com',
                 'name' => 'Supervisor Training Center',
-                'role' => \App\Enums\UserRole::SPV,
-                'password' => \Illuminate\Support\Facades\Hash::make('password'),
+                'role' => UserRole::SPV,
+                'password' => Hash::make('password'),
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]
         );
 
         User::updateOrCreate(
-            ['email' => 'vendor@tcprocure.test'],
+            ['username' => 'vendor'],
             [
-                'username' => 'vendor',
+                'email' => 'fitriaramadhaniprihandiva@gmail.com',
                 'name' => 'Admin Yulia Catering',
-                'role' => \App\Enums\UserRole::VENDOR,
-                'password' => \Illuminate\Support\Facades\Hash::make('password'),
+                'role' => UserRole::VENDOR,
+                'password' => Hash::make('password'),
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]

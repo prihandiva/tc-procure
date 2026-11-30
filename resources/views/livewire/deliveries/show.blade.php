@@ -10,6 +10,9 @@
                     <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                         {{ $delivery->code }}
                     </h1>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-700" title="ID Unik DO">
+                        #{{ $delivery->id }}
+                    </span>
                     @if ($delivery->isConfirmed())
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60">
                             <span class="size-1.5 rounded-full bg-emerald-500"></span>

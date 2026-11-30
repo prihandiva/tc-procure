@@ -22,4 +22,3 @@ class VendorFactory extends Factory
         ];
     }
 }
-

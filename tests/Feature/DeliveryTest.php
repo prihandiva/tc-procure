@@ -4,7 +4,6 @@ use App\Enums\DeliveryStatus;
 use App\Enums\DocumentType;
 use App\Enums\PoStatus;
 use App\Livewire\Deliveries\Create as DeliveryCreate;
-use App\Livewire\Deliveries\Index as DeliveriesIndex;
 use App\Livewire\Deliveries\Show as DeliveryShow;
 use App\Models\Delivery;
 use App\Models\DeliveryItem;
@@ -348,7 +347,7 @@ test('delivery show dynamically displays discrepancy difference when received qu
         ->assertSee('Kurang 2,00');
 });
 
-test('delivery code is auto-filled from po number, editable, and suggests suffix for subsequent partial deliveries', function () {
+test('delivery code is auto-filled from po number, editable, and allows multiple deliveries to share the same po number', function () {
     $vendor = Vendor::factory()->create();
     $vendorUser = User::factory()->vendor($vendor->id)->create();
 
@@ -364,26 +363,63 @@ test('delivery code is auto-filled from po number, editable, and suggests suffix
 
     $this->actingAs($vendorUser);
 
-    // 1. Selecting PO auto-fills `code` with PO number, user can keep or edit it
+    // 1. First partial delivery auto-fills `code` with PO number and saves cleanly
     Livewire::test(DeliveryCreate::class)
         ->set('purchase_order_id', $po->id)
         ->assertSet('code', '47157099')
-        ->set('code', 'DO-47157099-CUSTOM')
         ->set('items.0.qty_sent', 20)
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(Delivery::where('code', 'DO-47157099-CUSTOM')->exists())->toBeTrue();
+    // 2. Second partial delivery also auto-fills `code` with the exact same PO number and saves with its own unique id
+    Livewire::test(DeliveryCreate::class, ['po_id' => $po->id])
+        ->assertSet('code', '47157099')
+        ->set('items.0.qty_sent', 15)
+        ->call('save')
+        ->assertHasNoErrors();
 
-    // 2. If PO number is already taken by an existing delivery, next delivery suggests -2
-    Delivery::factory()->create([
+    $deliveries = Delivery::where('code', '47157099')->orderBy('id')->get();
+    expect($deliveries)->toHaveCount(2)
+        ->and($deliveries[0]->id)->not->toBe($deliveries[1]->id);
+
+    // 3. Code remains editable if vendor wants a custom number
+    Livewire::test(DeliveryCreate::class, ['po_id' => $po->id])
+        ->set('code', 'DO-47157099-CUSTOM')
+        ->set('items.0.qty_sent', 5)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Delivery::where('code', 'DO-47157099-CUSTOM')->exists())->toBeTrue();
+});
+
+test('spv cannot confirm received quantity exceeding remaining po quota', function () {
+    $vendor = Vendor::factory()->create();
+    $spv = User::factory()->spv()->create();
+
+    $po = PurchaseOrder::factory()->create(['vendor_id' => $vendor->id]);
+    $poItem = PoItem::factory()->create([
         'purchase_order_id' => $po->id,
-        'vendor_id' => $vendor->id,
-        'code' => '47157099',
+        'qty_ordered' => 20.00,
     ]);
 
-    Livewire::test(DeliveryCreate::class, ['po_id' => $po->id])
-        ->assertSet('code', '47157099-2');
+    $delivery = Delivery::factory()->create([
+        'purchase_order_id' => $po->id,
+        'vendor_id' => $vendor->id,
+        'status' => DeliveryStatus::SUBMITTED,
+    ]);
+    $delivItem = DeliveryItem::factory()->create([
+        'delivery_id' => $delivery->id,
+        'po_item_id' => $poItem->id,
+        'qty_sent' => 20.00,
+    ]);
+
+    Livewire::actingAs($spv)
+        ->test(DeliveryShow::class, ['delivery' => $delivery])
+        ->set("receivedQuantities.{$delivItem->id}", 25.00)
+        ->call('confirmDelivery')
+        ->assertHasErrors(["receivedQuantities.{$delivItem->id}"]);
+
+    expect($delivery->fresh()->isSubmitted())->toBeTrue();
 });
 
 test('delivery create renders searchable po dropdown with po number and search input', function () {

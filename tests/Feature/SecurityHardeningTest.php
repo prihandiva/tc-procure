@@ -8,19 +8,13 @@ use App\Livewire\Components\HeaderNotifications;
 use App\Livewire\Deliveries\Show as DeliveryShow;
 use App\Livewire\Invoices\Show as InvoiceShow;
 use App\Livewire\Items\Index as ItemsIndex;
-use App\Livewire\PaymentRequests\Create as PaymentRequestCreate;
-use App\Livewire\PaymentStages\Index as PaymentStagesIndex;
-use App\Livewire\Postings\Create as PostingCreate;
 use App\Livewire\PurchaseOrders\Create as PurchaseOrderCreate;
-use App\Livewire\Vendors\Index as VendorsIndex;
 use App\Models\AuditLog;
 use App\Models\Delivery;
 use App\Models\DeliveryItem;
 use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\Item;
-use App\Models\PaymentRequest;
-use App\Models\PaymentStage;
 use App\Models\PoItem;
 use App\Models\Posting;
 use App\Models\PurchaseOrder;
@@ -259,7 +253,7 @@ test('sidebar displays master data menu strictly for superadmin and hides it fro
         ->get(route('dashboard'))
         ->assertOk()
         ->assertSee('Master Data & Konfigurasi')
-        ->assertSee('Master Vendor')
+        ->assertSee('Vendor & Akun')
         ->assertSee('Master Item Snack')
         ->assertSee('Tahapan Pembayaran');
 
@@ -268,7 +262,7 @@ test('sidebar displays master data menu strictly for superadmin and hides it fro
         ->get(route('dashboard'))
         ->assertOk()
         ->assertDontSee('Master Data & Konfigurasi')
-        ->assertDontSee('Master Vendor')
+        ->assertDontSee('Vendor & Akun')
         ->assertDontSee('Master Item Snack')
         ->assertDontSee('Tahapan Pembayaran');
 
@@ -277,7 +271,7 @@ test('sidebar displays master data menu strictly for superadmin and hides it fro
         ->get(route('dashboard'))
         ->assertOk()
         ->assertDontSee('Master Data & Konfigurasi')
-        ->assertDontSee('Master Vendor')
+        ->assertDontSee('Vendor & Akun')
         ->assertDontSee('Master Item Snack')
         ->assertDontSee('Tahapan Pembayaran');
 });
@@ -379,17 +373,17 @@ test('delivery, invoice, and payment request pages display pending action queue 
     $this->actingAs($vendorUserA)
         ->get(route('invoices.index'))
         ->assertOk()
-        ->assertSee('DO Terkonfirmasi Siap Dibuatkan Invoice')
+        ->assertSee('DO Siap Dibuatkan Invoice')
         ->assertSee('DO-ALPHA-CONF')
         ->assertDontSee('DO-BETA-CONF');
 
     $this->actingAs($vendorUserA)
         ->get(route('payment-requests.index'))
         ->assertOk()
-        ->assertDontSee('Invoice Approved Siap Dibuatkan Payment Request (PR)')
+        ->assertSee('maybe soon to be develop')
         ->assertDontSee('INV-BETA-APP');
 
-    // 2. SPV sees both vendors' queues + verification banners + PR queue
+    // 2. SPV sees both vendors' queues + verification banners, and disabled PR notice
     $this->actingAs($spv)
         ->get(route('deliveries.index'))
         ->assertOk()
@@ -401,9 +395,7 @@ test('delivery, invoice, and payment request pages display pending action queue 
     $this->actingAs($spv)
         ->get(route('payment-requests.index'))
         ->assertOk()
-        ->assertSee('Invoice Approved Siap Dibuatkan Payment Request (PR)')
-        ->assertSee('INV-ALPHA-APP')
-        ->assertSee('INV-BETA-APP');
+        ->assertSee('maybe soon to be develop');
 
     // 3. Header notification component respects vendor isolation
     Livewire::actingAs($vendorUserA)
@@ -418,14 +410,6 @@ test('delivery, invoice, and payment request pages display pending action queue 
         ->assertSee('PO-ALPHA-99')
         ->assertSee('PO-BETA-88')
         ->assertSee('DO-ALPHA-SUB')
-        ->assertSee('INV-ALPHA-APP');
-
-    // 4. Pre-selecting invoice via query parameter ?invoice_id=... in PaymentRequests\Create
-    Livewire::actingAs($spv)
-        ->test(PaymentRequestCreate::class, ['invoice_id' => $invApprovedA->id])
-        ->assertSet('selected_invoice_ids', [$invApprovedA->id])
-        ->assertSet('number', 'PO-ALPHA-99');
+        ->assertSee('INV-ALPHA-APP')
+        ->assertSee('Invoice Menunggu Pembayaran SPV');
 });
-
-
-

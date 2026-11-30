@@ -23,16 +23,14 @@ class InvoicePolicy
 
     public function create(User $user): bool
     {
-        if ($user->isVendor()) {
-            return ! empty($user->vendor_id);
-        }
-
-        return $user->isSuperAdmin() || $user->isSpv();
+        return $user->isVendor() && ! empty($user->vendor_id);
     }
 
     public function approve(User $user, Invoice $invoice): bool
     {
-        return ($user->isSuperAdmin() || $user->isSpv()) && $invoice->isSubmitted();
+        return ($user->isSuperAdmin() || $user->isSpv())
+            && $invoice->isSubmitted()
+            && $invoice->allDeliveriesConfirmed();
     }
 
     public function reject(User $user, Invoice $invoice): bool
@@ -40,9 +38,15 @@ class InvoicePolicy
         return ($user->isSuperAdmin() || $user->isSpv()) && $invoice->isSubmitted();
     }
 
+    public function pay(User $user, Invoice $invoice): bool
+    {
+        return ($user->isSuperAdmin() || $user->isSpv())
+            && $invoice->canBePaid()
+            && $invoice->allDeliveriesConfirmed();
+    }
+
     public function delete(User $user, Invoice $invoice): bool
     {
         return false;
     }
 }
-

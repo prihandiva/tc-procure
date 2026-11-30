@@ -203,6 +203,7 @@
                                     <a href="{{ route('deliveries.show', $deliv) }}" wire:navigate class="font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">
                                         {{ $deliv->code }}
                                     </a>
+                                    <span class="text-[10px] font-mono text-slate-400">#{{ $deliv->id }}</span>
                                     @if ($deliv->hasDiscrepancy())
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/60">
                                             Selisih

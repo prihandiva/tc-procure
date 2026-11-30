@@ -11,6 +11,7 @@ use App\Models\Item;
 use App\Models\PoItem;
 use App\Models\PurchaseOrder;
 use App\Models\Vendor;
+use App\Services\TransactionEmailService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -25,10 +26,15 @@ class Create extends Component
     use WithFileUploads;
 
     public string $po_number = '';
+
     public string $type = 'po';
+
     public ?int $vendor_id = null;
+
     public string $po_date = '';
+
     public string $notes = '';
+
     public $document_file = null;
 
     /**
@@ -41,7 +47,9 @@ class Create extends Component
      * so deferred catalog item_id updates never overwrite custom user edits.
      */
     protected array $manuallyEditedNameRows = [];
+
     protected array $manuallyEditedUnitRows = [];
+
     protected array $manuallyEditedPriceRows = [];
 
     public function mount(): void
@@ -176,7 +184,7 @@ class Create extends Component
         Gate::authorize('create', PurchaseOrder::class);
         $this->validate();
 
-        return DB::transaction(function () {
+        $po = DB::transaction(function () {
             // 1. Create Purchase Order
             $po = PurchaseOrder::create([
                 'po_number' => trim($this->po_number),
@@ -224,10 +232,14 @@ class Create extends Component
                 'total_amount' => $po->total_amount,
             ]);
 
-            session()->flash('success', "Purchase Order {$po->po_number} berhasil diterbitkan.");
-
-            return redirect()->route('purchase-orders.show', $po);
+            return $po;
         });
+
+        app(TransactionEmailService::class)->notifyPurchaseOrderCreated($po, Auth::user());
+
+        session()->flash('success', "Purchase Order {$po->po_number} berhasil diterbitkan.");
+
+        return redirect()->route('purchase-orders.show', $po);
     }
 
     public function render()
@@ -249,4 +261,3 @@ class Create extends Component
         ]);
     }
 }
-

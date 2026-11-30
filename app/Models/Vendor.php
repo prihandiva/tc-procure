@@ -40,6 +40,9 @@ class Vendor extends Model
         return $this->hasMany(User::class);
     }
 
+    /**
+     * @return HasMany<PurchaseOrder, $this>
+     */
     public function purchaseOrders(): HasMany
     {
         return $this->hasMany(PurchaseOrder::class);
@@ -60,4 +63,3 @@ class Vendor extends Model
         return $this->morphMany(Document::class, 'documentable');
     }
 }
-

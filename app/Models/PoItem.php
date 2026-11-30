@@ -58,6 +58,12 @@ class PoItem extends Model
      */
     public function getQtyDeliveredAttribute(): float
     {
+        if ($this->relationLoaded('deliveryItems')) {
+            return (float) $this->deliveryItems
+                ->filter(fn (DeliveryItem $item) => $item->delivery?->status === DeliveryStatus::CONFIRMED)
+                ->sum('qty_received');
+        }
+
         return (float) $this->deliveryItems()
             ->whereHas('delivery', fn ($q) => $q->where('status', DeliveryStatus::CONFIRMED->value))
             ->sum('qty_received');
@@ -71,4 +77,3 @@ class PoItem extends Model
         return max(0, ((float) $this->qty_ordered) - $this->qty_delivered);
     }
 }
-

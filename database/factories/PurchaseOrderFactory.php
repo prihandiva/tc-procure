@@ -41,4 +41,3 @@ class PurchaseOrderFactory extends Factory
         ]);
     }
 }
-

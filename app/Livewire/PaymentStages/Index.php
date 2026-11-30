@@ -12,11 +12,15 @@ use Livewire\Component;
 class Index extends Component
 {
     public string $name = '';
+
     public int $sort_order = 1;
+
     public bool $is_final = false;
+
     public bool $is_active = true;
 
     public ?int $editingStageId = null;
+
     public bool $showModal = false;
 
     public function rules(): array
@@ -125,4 +129,3 @@ class Index extends Component
         ]);
     }
 }
-

@@ -31,4 +31,3 @@ test('active scope returns only active users', function () {
     $activeUsers = User::active()->get();
     expect($activeUsers->every(fn (User $user) => $user->is_active))->toBeTrue();
 });
-

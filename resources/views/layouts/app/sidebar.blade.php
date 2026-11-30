@@ -37,13 +37,31 @@
                         Tagihan (Invoice)
                     </flux:sidebar.item>
 
-                    <flux:sidebar.item icon="banknotes" :href="route('payment-requests.index')" :current="request()->routeIs('payment-requests.*')" wire:navigate>
-                        Payment Request (PR)
-                    </flux:sidebar.item>
+                    <div
+                        aria-disabled="true"
+                        title="maybe soon to be develop"
+                        class="flex items-start gap-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 dark:text-zinc-500 bg-slate-100/70 dark:bg-zinc-800/40 opacity-75 cursor-not-allowed select-none"
+                        data-test="disabled-nav-payment-requests"
+                    >
+                        <flux:icon icon="banknotes" class="size-4 shrink-0 mt-0.5 text-slate-400 dark:text-zinc-500" />
+                        <div class="min-w-0 leading-tight">
+                            <div class="font-medium truncate">Payment Request (PR)</div>
+                            <div class="text-[10px] font-semibold italic text-amber-600 dark:text-amber-400">maybe soon to be develop</div>
+                        </div>
+                    </div>
 
-                    <flux:sidebar.item icon="check-badge" :href="route('postings.index')" :current="request()->routeIs('postings.*')" wire:navigate>
-                        Dokumen Posting SAP
-                    </flux:sidebar.item>
+                    <div
+                        aria-disabled="true"
+                        title="maybe soon to be develop"
+                        class="flex items-start gap-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 dark:text-zinc-500 bg-slate-100/70 dark:bg-zinc-800/40 opacity-75 cursor-not-allowed select-none"
+                        data-test="disabled-nav-postings"
+                    >
+                        <flux:icon icon="check-badge" class="size-4 shrink-0 mt-0.5 text-slate-400 dark:text-zinc-500" />
+                        <div class="min-w-0 leading-tight">
+                            <div class="font-medium truncate">Dokumen Posting SAP</div>
+                            <div class="text-[10px] font-semibold italic text-amber-600 dark:text-amber-400">maybe soon to be develop</div>
+                        </div>
+                    </div>
 
                     <flux:sidebar.item icon="document-chart-bar" :href="route('reports.index')" :current="request()->routeIs('reports.*')" wire:navigate>
                         Laporan & Ekspor
@@ -53,16 +71,29 @@
                 @if (auth()->user()->isSuperAdmin())
                     <flux:sidebar.group heading="Master Data & Konfigurasi" class="grid mt-2">
                         <flux:sidebar.item icon="building-storefront" :href="route('vendors.index')" :current="request()->routeIs('vendors.*')" wire:navigate>
-                            Master Vendor
+                            Vendor &amp; Akun
                         </flux:sidebar.item>
 
                         <flux:sidebar.item icon="cube" :href="route('items.index')" :current="request()->routeIs('items.*')" wire:navigate>
                             Master Item Snack
                         </flux:sidebar.item>
 
-                        <flux:sidebar.item icon="queue-list" :href="route('payment-stages.index')" :current="request()->routeIs('payment-stages.*')" wire:navigate>
-                            Tahapan Pembayaran
+                        <flux:sidebar.item icon="shield-check" :href="route('audit-logs.index')" :current="request()->routeIs('audit-logs.*')" wire:navigate>
+                            Riwayat Audit
                         </flux:sidebar.item>
+
+                        <div
+                            aria-disabled="true"
+                            title="maybe soon to be develop"
+                            class="flex items-start gap-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 dark:text-zinc-500 bg-slate-100/70 dark:bg-zinc-800/40 opacity-75 cursor-not-allowed select-none"
+                            data-test="disabled-nav-payment-stages"
+                        >
+                            <flux:icon icon="queue-list" class="size-4 shrink-0 mt-0.5 text-slate-400 dark:text-zinc-500" />
+                            <div class="min-w-0 leading-tight">
+                                <div class="font-medium truncate">Tahapan Pembayaran</div>
+                                <div class="text-[10px] font-semibold italic text-amber-600 dark:text-amber-400">maybe soon to be develop</div>
+                            </div>
+                        </div>
                     </flux:sidebar.group>
                 @endif
 

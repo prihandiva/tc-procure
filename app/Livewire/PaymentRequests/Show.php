@@ -2,7 +2,6 @@
 
 namespace App\Livewire\PaymentRequests;
 
-use App\Enums\DocumentType;
 use App\Models\AuditLog;
 use App\Models\PaymentRequest;
 use App\Models\PaymentRequestStageLog;
@@ -23,10 +22,12 @@ class Show extends Component
 
     // Stage update
     public ?int $new_stage_id = null;
+
     public string $stage_notes = '';
 
     // Document upload
     public $document_file = null;
+
     public string $document_notes = '';
 
     public function mount(PaymentRequest $paymentRequest): void
@@ -100,37 +101,7 @@ class Show extends Component
 
     public function uploadDocument(): void
     {
-        $user = Auth::user();
-        if (! ($user->isSuperAdmin() || $user->isSpv())) {
-            abort(403, 'Hanya SPV/SuperAdmin yang dapat mengunggah dokumen Payment Request.');
-        }
-
-        $this->validate([
-            'document_file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-            'document_notes' => ['nullable', 'string', 'max:500'],
-        ], [
-            'document_file.required' => 'Pilih file dokumen terlebih dahulu.',
-            'document_file.mimes' => 'Format file harus PDF, JPG, JPEG, atau PNG.',
-            'document_file.max' => 'Ukuran file maksimal 5MB.',
-        ]);
-
-        $path = $this->document_file->store('documents/payment_requests', 'local');
-
-        \App\Models\Document::create([
-            'documentable_type' => PaymentRequest::class,
-            'documentable_id' => $this->paymentRequest->id,
-            'type' => DocumentType::PAYMENT_REQUEST,
-            'path' => $path,
-            'original_name' => $this->document_file->getClientOriginalName(),
-            'mime' => $this->document_file->getMimeType(),
-            'size' => $this->document_file->getSize(),
-            'uploaded_by' => Auth::id(),
-        ]);
-
-        $this->document_file = null;
-        $this->document_notes = '';
-        $this->mount($this->paymentRequest->fresh());
-        session()->flash('success', 'Dokumen lampiran berhasil diunggah.');
+        abort(403, 'Fitur dinonaktifkan (maybe soon to be develop).');
     }
 
     public function render()
@@ -145,4 +116,3 @@ class Show extends Component
         ]);
     }
 }
-

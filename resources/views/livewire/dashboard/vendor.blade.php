@@ -43,10 +43,10 @@
                     </div>
                     <div class="space-y-0.5">
                         <h3 class="text-sm font-bold text-emerald-900 dark:text-emerald-100">
-                            Pengiriman Anda Telah Diterima SPV dan Siap Ditagihkan!
+                            Pengiriman Anda Siap Ditagihkan!
                         </h3>
                         <p class="text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed">
-                            Terdapat <strong>{{ $uninvoicedCount }} item</strong> pengiriman yang telah diverifikasi fisik oleh Training Center dengan total estimasi tagihan <strong>Rp {{ number_format($uninvoicedAmount, 0, ',', '.') }}</strong>.
+                            Terdapat <strong>{{ $uninvoicedCount }} item</strong> pengiriman (DO) yang belum dibuatkan invoice dengan total estimasi tagihan <strong>Rp {{ number_format($uninvoicedAmount, 0, ',', '.') }}</strong>.
                         </p>
                     </div>
                 </div>
@@ -87,10 +87,10 @@
             </div>
         </div>
 
-        {{-- KPI 2: Siap Ditagihkan (DO Approved) --}}
+        {{-- KPI 2: Siap Ditagihkan (DO) --}}
         <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-5 shadow-xs hover:shadow-md transition">
             <div class="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
-                <span>Siap Ditagihkan (DO Approved)</span>
+                <span>Siap Ditagihkan (DO)</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/50">
                     {{ $uninvoicedCount }} Item
                 </span>
@@ -99,7 +99,7 @@
                 <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
                     Rp {{ number_format($uninvoicedAmount, 0, ',', '.') }}
                 </div>
-                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Barang diterima belum ditagih</p>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">DO dibuat &amp; belum ditagih</p>
             </div>
             <div class="mt-4">
                 <div class="h-1.5 w-full rounded-full bg-emerald-100 dark:bg-emerald-950/40 overflow-hidden">
@@ -120,7 +120,7 @@
                 <div class="text-2xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
                     Rp {{ number_format($pendingApprovalAmount + $inProcessAmount, 0, ',', '.') }}
                 </div>
-                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Verifikasi SPV, ACC & Finance</p>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Menunggu verifikasi &amp; pembayaran SPV</p>
             </div>
             <div class="mt-4">
                 <div class="h-1.5 w-full rounded-full bg-indigo-100 dark:bg-indigo-950/40 overflow-hidden">
@@ -141,7 +141,7 @@
                 <div class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                     Rp {{ number_format($paidAmount, 0, ',', '.') }}
                 </div>
-                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Telah dibayar kasir & diposting</p>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Telah dibayar oleh SPV</p>
             </div>
             <div class="mt-4">
                 <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">

@@ -11,10 +11,10 @@ use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use App\Models\PurchaseOrder;
+use App\Services\TransactionEmailService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -27,10 +27,14 @@ class Create extends Component
     use WithFileUploads;
 
     public ?int $purchase_order_id = null;
+
     public string $invoice_number = '';
+
     #[Locked]
     public string $auto_filled_number = '';
+
     public string $invoice_date = '';
+
     public $document_file = null;
 
     /**
@@ -90,7 +94,10 @@ class Create extends Component
             ->where('is_invoiced', false)
             ->whereHas('delivery', function ($q) {
                 $q->where('purchase_order_id', $this->purchase_order_id)
-                    ->where('status', DeliveryStatus::CONFIRMED->value);
+                    ->whereIn('status', [
+                        DeliveryStatus::SUBMITTED->value,
+                        DeliveryStatus::CONFIRMED->value,
+                    ]);
             })
             ->pluck('id')
             ->toArray();
@@ -118,18 +125,12 @@ class Create extends Component
 
     protected function rules(): array
     {
-        $user = Auth::user();
-        $vendorId = $user->isVendor() ? $user->vendor_id : PurchaseOrder::find($this->purchase_order_id)?->vendor_id;
-
         return [
             'purchase_order_id' => 'required|exists:purchase_orders,id',
             'invoice_number' => [
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('invoices', 'invoice_number')
-                    ->where('vendor_id', $vendorId)
-                    ->whereNull('deleted_at'),
             ],
             'invoice_date' => 'required|date',
             'document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
@@ -143,11 +144,10 @@ class Create extends Component
         return [
             'purchase_order_id.required' => 'Silakan pilih Purchase Order acuan tagihan.',
             'invoice_number.required' => 'Nomor invoice/faktur wajib diisi.',
-            'invoice_number.unique' => 'Nomor invoice ini sudah pernah digunakan oleh vendor Anda.',
             'invoice_date.required' => 'Tanggal invoice wajib diisi.',
             'document_file.mimes' => 'Format berkas invoice harus PDF, JPG, JPEG, atau PNG.',
             'document_file.max' => 'Ukuran berkas invoice maksimal 5 MB.',
-            'selected_item_ids.min' => 'Pilih minimal satu pengiriman terkonfirmasi untuk ditagihkan.',
+            'selected_item_ids.min' => 'Pilih minimal satu pengiriman (DO) untuk ditagihkan.',
         ];
     }
 
@@ -157,7 +157,7 @@ class Create extends Component
         $this->invoice_number = trim($this->invoice_number);
         $this->validate();
 
-        return DB::transaction(function () {
+        $invoice = DB::transaction(function () {
             $po = PurchaseOrder::where('id', $this->purchase_order_id)->lockForUpdate()->firstOrFail();
             Gate::authorize('view', $po);
 
@@ -168,14 +168,19 @@ class Create extends Component
                 ->get();
 
             foreach ($deliveryItems as $dItem) {
+                if ((int) $dItem->delivery->purchase_order_id !== (int) $po->id) {
+                    throw ValidationException::withMessages([
+                        'selected_item_ids' => "Baris pengiriman {$dItem->poItem->item_name} tidak berasal dari PO {$po->po_number}.",
+                    ]);
+                }
                 if ($dItem->is_invoiced) {
                     throw ValidationException::withMessages([
                         'selected_item_ids' => "Baris pengiriman {$dItem->poItem->item_name} pada DO {$dItem->delivery->code} sudah masuk ke dalam invoice aktif lain.",
                     ]);
                 }
-                if ($dItem->delivery->status !== DeliveryStatus::CONFIRMED) {
+                if ($dItem->delivery->status === DeliveryStatus::REJECTED) {
                     throw ValidationException::withMessages([
-                        'selected_item_ids' => "Pengiriman {$dItem->delivery->code} belum dikonfirmasi oleh SPV sehingga belum dapat ditagihkan.",
+                        'selected_item_ids' => "Pengiriman {$dItem->delivery->code} berstatus Ditolak sehingga tidak dapat ditagihkan.",
                     ]);
                 }
             }
@@ -187,6 +192,7 @@ class Create extends Component
                 'purchase_order_id' => $po->id,
                 'invoice_date' => $this->invoice_date,
                 'total_amount' => 0, // updated after lines created
+                'paid_amount' => 0,
                 'status' => InvoiceStatus::SUBMITTED,
             ]);
 
@@ -233,21 +239,28 @@ class Create extends Component
                 'lines_count' => $deliveryItems->count(),
             ]);
 
-            session()->flash('success', "Invoice {$invoice->invoice_number} berhasil dibuat dan dikirimkan ke SPV untuk verifikasi.");
-
-            return redirect()->route('invoices.show', $invoice);
+            return $invoice;
         });
+
+        app(TransactionEmailService::class)->notifyInvoiceCreated($invoice, Auth::user());
+
+        session()->flash('success', "Invoice {$invoice->invoice_number} berhasil dibuat dan dikirimkan ke SPV untuk verifikasi dan pembayaran.");
+
+        return redirect()->route('invoices.show', $invoice);
     }
 
     public function render()
     {
         $user = Auth::user();
 
-        // Active POs with confirmed uninvoiced delivery items
+        // Active POs with uninvoiced non-rejected delivery items
         $availablePos = PurchaseOrder::query()
             ->when($user->isVendor(), fn ($q) => $q->where('vendor_id', $user->vendor_id))
             ->whereHas('deliveries', function ($d) {
-                $d->where('status', DeliveryStatus::CONFIRMED->value)
+                $d->whereIn('status', [
+                    DeliveryStatus::SUBMITTED->value,
+                    DeliveryStatus::CONFIRMED->value,
+                ])
                     ->whereHas('deliveryItems', fn ($di) => $di->where('is_invoiced', false));
             })
             ->with('vendor')
@@ -260,7 +273,10 @@ class Create extends Component
                 ->where('is_invoiced', false)
                 ->whereHas('delivery', function ($q) {
                     $q->where('purchase_order_id', $this->purchase_order_id)
-                        ->where('status', DeliveryStatus::CONFIRMED->value);
+                        ->whereIn('status', [
+                            DeliveryStatus::SUBMITTED->value,
+                            DeliveryStatus::CONFIRMED->value,
+                        ]);
                 })
                 ->get()
                 ->groupBy('delivery_id');
@@ -272,4 +288,3 @@ class Create extends Component
         ]);
     }
 }
-

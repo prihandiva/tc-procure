@@ -97,4 +97,3 @@ class PaymentRequest extends Model
         );
     }
 }
-

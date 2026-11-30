@@ -53,11 +53,11 @@
         </div>
 
         <div class="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-1">
-            <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Total Lunas SAP</span>
+            <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Total Dibayar SPV</span>
             <div class="text-lg sm:text-xl font-black text-purple-600 dark:text-purple-400">
                 Rp {{ number_format($stats['total_paid_value'], 0, ',', '.') }}
             </div>
-            <span class="text-[11px] text-emerald-600 font-semibold">Pelunasan Riil Tercatat</span>
+            <span class="text-[11px] text-emerald-600 font-semibold">Pembayaran Invoice Tercatat</span>
         </div>
     </div>
 
@@ -91,14 +91,15 @@
                 <span>Tagihan (Invoice)</span>
             </button>
 
-            <button
-                type="button"
-                wire:click="$set('reportType', 'postings')"
-                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer {{ $reportType === 'postings' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800' }}"
+            <div
+                aria-disabled="true"
+                title="maybe soon to be develop"
+                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap text-slate-400 dark:text-zinc-500 bg-slate-100/70 dark:bg-zinc-800/40 opacity-75 cursor-not-allowed select-none"
             >
                 <flux:icon icon="check-badge" class="size-4" />
                 <span>Dokumen Posting SAP</span>
-            </button>
+                <span class="text-[10px] italic text-amber-600 dark:text-amber-400">(maybe soon to be develop)</span>
+            </div>
 
             @if (! $isVendor)
                 <button
@@ -194,7 +195,7 @@
                         @elseif ($reportType === 'invoices')
                             <option value="submitted">Diajukan (Menunggu Tim TC)</option>
                             <option value="approved">Disetujui Tim TC</option>
-                            <option value="in_payment">Dalam Proses Bayar</option>
+                            <option value="in_payment">Dibayar Sebagian</option>
                             <option value="paid">Lunas (Paid)</option>
                             <option value="rejected">Ditolak</option>
                         @endif
@@ -266,7 +267,7 @@
             <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
                 <span>Pratinjau Data: {{ $reportTitle }}</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/60">
-                    {{ count($data) }} Baris Data
+                    {{ $data->total() }} Baris Data
                 </span>
             </h3>
             <span class="text-xs text-slate-400">Menampilkan data sesuai filter yang dipilih</span>
@@ -291,7 +292,7 @@
                     <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
                         @forelse ($data as $idx => $po)
                             <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
-                                <td class="px-5 py-3 text-center text-slate-400">{{ $idx + 1 }}</td>
+                                <td class="px-5 py-3 text-center text-slate-400">{{ ($data->firstItem() ?? 1) + $idx }}</td>
                                 <td class="px-5 py-3 font-bold text-indigo-600 dark:text-indigo-400">
                                     <a href="{{ route('purchase-orders.show', $po) }}" wire:navigate class="hover:underline">{{ $po->po_number }}</a>
                                 </td>
@@ -332,7 +333,7 @@
                     <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
                         @forelse ($data as $idx => $dlv)
                             <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
-                                <td class="px-5 py-3 text-center text-slate-400">{{ $idx + 1 }}</td>
+                                <td class="px-5 py-3 text-center text-slate-400">{{ ($data->firstItem() ?? 1) + $idx }}</td>
                                 <td class="px-5 py-3 font-bold text-indigo-600 dark:text-indigo-400">
                                     <a href="{{ route('deliveries.show', $dlv) }}" wire:navigate class="hover:underline">{{ $dlv->code }}</a>
                                 </td>
@@ -378,7 +379,7 @@
                     <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
                         @forelse ($data as $idx => $inv)
                             <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
-                                <td class="px-5 py-3 text-center text-slate-400">{{ $idx + 1 }}</td>
+                                <td class="px-5 py-3 text-center text-slate-400">{{ ($data->firstItem() ?? 1) + $idx }}</td>
                                 <td class="px-5 py-3 font-bold text-indigo-600 dark:text-indigo-400">
                                     <a href="{{ route('invoices.show', $inv) }}" wire:navigate class="hover:underline">{{ $inv->invoice_number }}</a>
                                 </td>
@@ -425,7 +426,7 @@
                     <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
                         @forelse ($data as $idx => $pst)
                             <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
-                                <td class="px-5 py-3 text-center text-slate-400">{{ $idx + 1 }}</td>
+                                <td class="px-5 py-3 text-center text-slate-400">{{ ($data->firstItem() ?? 1) + $idx }}</td>
                                 <td class="px-5 py-3 font-bold text-indigo-600 dark:text-indigo-400">
                                     <a href="{{ route('postings.show', $pst) }}" wire:navigate class="hover:underline">{{ $pst->posting_number }}</a>
                                 </td>
@@ -454,14 +455,14 @@
                             <th class="px-5 py-3 text-right">Diterima Fisik</th>
                             <th class="px-5 py-3 text-right">Sisa Kuota</th>
                             <th class="px-5 py-3 text-right">Total Ditagih</th>
-                            <th class="px-5 py-3 text-right">Lunas SAP</th>
+                            <th class="px-5 py-3 text-right">Sudah Dibayar</th>
                             <th class="px-5 py-3 text-right">Sisa Tagihan</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
                         @forelse ($data as $idx => $v)
                             <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
-                                <td class="px-5 py-3 text-center text-slate-400">{{ $idx + 1 }}</td>
+                                <td class="px-5 py-3 text-center text-slate-400">{{ ($data->firstItem() ?? 1) + $idx }}</td>
                                 <td class="px-5 py-3 font-bold text-slate-900 dark:text-white">{{ $v['name'] }}</td>
                                 <td class="px-5 py-3 text-center font-bold text-slate-600 dark:text-zinc-400">{{ $v['active_po_count'] }}</td>
                                 <td class="px-5 py-3 text-right font-medium">Rp {{ number_format($v['po_value'], 0, ',', '.') }}</td>
@@ -482,6 +483,12 @@
                 </table>
             @endif
         </div>
+
+        @if ($data->hasPages())
+            <div class="p-4 border-t border-slate-100 dark:border-zinc-800">
+                {{ $data->links() }}
+            </div>
+        @endif
     </div>
 </div>
 

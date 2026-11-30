@@ -31,4 +31,3 @@ enum DeliveryStatus: string
         return $this->color();
     }
 }
-

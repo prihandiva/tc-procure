@@ -2,16 +2,13 @@
 
 namespace App\Livewire\Reports;
 
-use App\Enums\DeliveryStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\PoStatus;
-use App\Models\Delivery;
 use App\Models\Invoice;
-use App\Models\Posting;
 use App\Models\PurchaseOrder;
 use App\Models\Vendor;
 use App\Services\ReportExportService;
-use Carbon\Carbon;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -110,18 +107,36 @@ class Index extends Component
             'status' => $this->status,
         ];
 
-        // Overall summary statistics (Strictly scoped if vendor)
+        // Overall summary statistics (Strictly scoped by VendorScope if vendor; single eager query per model)
+        $activePos = PurchaseOrder::where('status', PoStatus::ACTIVE)
+            ->with('poItems.deliveryItems.delivery')
+            ->get();
+
+        $validInvoices = Invoice::whereIn('status', [
+            InvoiceStatus::SUBMITTED,
+            InvoiceStatus::APPROVED,
+            InvoiceStatus::IN_PAYMENT,
+            InvoiceStatus::PAID,
+        ])->get();
+
         $stats = [
-            'total_po_value' => (int) PurchaseOrder::where('status', PoStatus::ACTIVE)->sum('total_amount'),
-            'total_delivered_value' => (int) PurchaseOrder::where('status', PoStatus::ACTIVE)->get()->sum(fn ($p) => (int) $p->total_amount_delivered),
-            'total_invoiced_value' => (int) Invoice::whereIn('status', [InvoiceStatus::SUBMITTED, InvoiceStatus::APPROVED, InvoiceStatus::IN_PAYMENT, InvoiceStatus::PAID])->sum('total_amount'),
-            'total_paid_value' => $isVendor
-                ? (int) Invoice::where('vendor_id', $user->vendor_id)->where('status', InvoiceStatus::PAID)->sum('total_amount')
-                : (int) Posting::sum('total_paid'),
+            'total_po_value' => (int) $activePos->sum(fn ($p) => (int) $p->total_amount),
+            'total_delivered_value' => (int) $activePos->sum(fn ($p) => (int) $p->total_amount_delivered),
+            'total_invoiced_value' => (int) $validInvoices->sum(fn (Invoice $i) => (int) $i->total_amount),
+            'total_paid_value' => (int) $validInvoices->sum(fn (Invoice $i) => $i->effective_paid_amount),
         ];
 
-        // Query preview dataset
-        $data = $exportService->queryData($this->reportType, $filters, $user);
+        // Query preview dataset and paginate for responsive web rendering
+        $allRows = collect($exportService->queryData($this->reportType, $filters, $user));
+        $perPage = 15;
+        $currentPage = $this->getPage();
+        $data = new LengthAwarePaginator(
+            $allRows->forPage($currentPage, $perPage)->values(),
+            $allRows->count(),
+            $perPage,
+            $currentPage,
+            ['path' => request()->url(), 'pageName' => 'page']
+        );
 
         $vendors = $isVendor ? collect([$user->vendor]) : Vendor::active()->orderBy('name')->get();
 
@@ -135,4 +150,3 @@ class Index extends Component
         ]);
     }
 }
-

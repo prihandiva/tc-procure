@@ -8,7 +8,7 @@
                 </span>
             </div>
             <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                {{ $isVendor ? 'Buat dan ajukan faktur tagihan dari pengiriman yang telah dikonfirmasi Tim TC, serta monitor status pembayaran.' : 'Verifikasi tagihan rekanan catering secara ketat melalui pencocokan 3-Way Match (PO-DO-Invoice).' }}
+                {{ $isVendor ? 'Buat dan ajukan faktur tagihan setelah surat jalan (DO) dibuat, serta monitor status pembayaran.' : 'Verifikasi tagihan rekanan catering dan catat pembayaran invoice secara langsung.' }}
             </p>
         </div>
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
@@ -74,12 +74,12 @@
                     </div>
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-sm font-bold text-indigo-950 dark:text-indigo-100">DO Terkonfirmasi Siap Dibuatkan Invoice</h2>
+                            <h2 class="text-sm font-bold text-indigo-950 dark:text-indigo-100">DO Siap Dibuatkan Invoice</h2>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-600 text-white">
                                 {{ $readyForInvoicingPos->count() }} PO Siap Tagih
                             </span>
                         </div>
-                        <p class="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5">Pengiriman berikut sudah dikonfirmasi Tim TC dan belum memiliki faktur tagihan. Klik <strong>Buat Invoice</strong> untuk langsung menagih.</p>
+                        <p class="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5">Pengiriman berikut telah dibuat dan belum memiliki faktur tagihan. Klik <strong>Buat Invoice</strong> untuk langsung menagih.</p>
                     </div>
                 </div>
                 @if ($readyForInvoicingPos->count() > 3)
@@ -162,7 +162,7 @@
                     <option value="all">Semua Status</option>
                     <option value="submitted">Diajukan (Menunggu Tim TC)</option>
                     <option value="approved">Disetujui Tim TC</option>
-                    <option value="in_payment">Dalam Proses Bayar</option>
+                    <option value="in_payment">Dibayar Sebagian</option>
                     <option value="paid">Lunas (Paid)</option>
                     <option value="rejected">Ditolak</option>
                     <option value="void">Batal (Void)</option>
@@ -204,9 +204,12 @@
                     @forelse ($invoices as $inv)
                         <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                             <td class="px-6 py-4">
-                                <a href="{{ route('invoices.show', $inv) }}" wire:navigate class="font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">
-                                    {{ $inv->invoice_number }}
-                                </a>
+                                <div class="flex items-center gap-1.5">
+                                    <a href="{{ route('invoices.show', $inv) }}" wire:navigate class="font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">
+                                        {{ $inv->invoice_number }}
+                                    </a>
+                                    <span class="text-[10px] font-mono text-slate-400">#{{ $inv->id }}</span>
+                                </div>
                                 <div class="text-[11px] text-slate-400">{{ $inv->invoiceLines->count() }} baris pengiriman</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
@@ -231,6 +234,11 @@
                             </td>
                             <td class="px-6 py-4 text-right font-black text-slate-900 dark:text-white whitespace-nowrap">
                                 Rp {{ number_format($inv->total_amount, 0, ',', '.') }}
+                                @if ($inv->effective_paid_amount > 0 && ! $inv->isPaid())
+                                    <div class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                        Dibayar: Rp {{ number_format($inv->effective_paid_amount, 0, ',', '.') }}
+                                    </div>
+                                @endif
                             </td>
                             <td class="px-6 py-4 text-center whitespace-nowrap">
                                 @if ($inv->isThreeWayMatched())
@@ -251,8 +259,8 @@
                                 </flux:badge>
                             </td>
                             <td class="px-6 py-4 text-right whitespace-nowrap">
-                                <a href="{{ route('invoices.show', $inv) }}" wire:navigate class="px-3 py-1.5 rounded-lg text-xs font-bold {{ ($inv->isSubmitted() && $isSpv) ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-2xs' : 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300' }} transition">
-                                    {{ ($inv->isSubmitted() && $isSpv) ? 'Verifikasi 3-Way' : 'Lihat Detail' }}
+                                <a href="{{ route('invoices.show', $inv) }}" wire:navigate class="px-3 py-1.5 rounded-lg text-xs font-bold {{ ($inv->canBePaid() && $isSpv) ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-2xs' : 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300' }} transition">
+                                    {{ ($inv->isSubmitted() && $isSpv) ? 'Verifikasi / Bayar' : (($inv->canBePaid() && $isSpv) ? 'Bayar Tagihan' : 'Lihat Detail') }}
                                 </a>
                             </td>
                         </tr>

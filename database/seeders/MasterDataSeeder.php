@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Enums\ItemType;
-use App\Enums\UserRole;
 use App\Models\Item;
 use App\Models\PaymentStage;
 use App\Models\User;
@@ -74,4 +73,3 @@ class MasterDataSeeder extends Seeder
         }
     }
 }
-

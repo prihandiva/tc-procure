@@ -29,4 +29,3 @@ class DocumentFactory extends Factory
         ];
     }
 }
-

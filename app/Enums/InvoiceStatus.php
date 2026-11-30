@@ -19,7 +19,7 @@ enum InvoiceStatus: string
             self::SUBMITTED => 'Diajukan',
             self::APPROVED => 'Disetujui',
             self::REJECTED => 'Ditolak',
-            self::IN_PAYMENT => 'Dalam Proses Bayar',
+            self::IN_PAYMENT => 'Dibayar Sebagian',
             self::PAID => 'Lunas',
             self::VOID => 'Batal (Void)',
         };
@@ -43,4 +43,3 @@ enum InvoiceStatus: string
         return $this->color();
     }
 }
-

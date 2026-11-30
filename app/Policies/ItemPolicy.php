@@ -32,4 +32,3 @@ class ItemPolicy
         return $user->isSuperAdmin();
     }
 }
-

@@ -67,4 +67,3 @@ class Document extends Model
             || strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION)) === 'pdf';
     }
 }
-

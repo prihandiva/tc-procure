@@ -17,9 +17,13 @@ class Index extends Component
     use WithPagination;
 
     public string $search = '';
+
     public string $stage_id = 'all';
+
     public string $posting_status = 'all'; // all | posted | unposted
+
     public string $date_from = '';
+
     public string $date_to = '';
 
     public function updatingSearch(): void
@@ -76,4 +80,3 @@ class Index extends Component
         ]);
     }
 }
-

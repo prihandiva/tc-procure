@@ -77,4 +77,3 @@ class DeliveryItem extends Model
         return (float) $this->qty_received - (float) $this->qty_sent;
     }
 }
-

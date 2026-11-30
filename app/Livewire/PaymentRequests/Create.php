@@ -20,9 +20,12 @@ use Livewire\Component;
 class Create extends Component
 {
     public string $number = '';
+
     #[Locked]
     public string $auto_filled_number = '';
+
     public ?int $current_stage_id = null;
+
     public string $notes = '';
 
     /**
@@ -184,4 +187,3 @@ class Create extends Component
         ]);
     }
 }
-

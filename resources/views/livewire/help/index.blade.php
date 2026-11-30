@@ -223,7 +223,7 @@
                     </div>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Pengajuan Tagihan (Invoice)</h3>
                     <p class="text-xs text-slate-600 dark:text-zinc-400 mt-2 leading-relaxed">
-                        Vendor memilih DO yang sudah <strong>Terkonfirmasi Tim TC</strong>, memasukkan nomor faktur resmi vendor, tanggal invoice, dan mengunggah berkas tagihan.
+                        Segera setelah DO dibuat, Vendor memilih DO yang belum ditagih, memasukkan nomor faktur resmi vendor, tanggal invoice, dan mengunggah berkas tagihan. Email notifikasi otomatis dikirim ke SPV.
                     </p>
                     <div class="mt-4 pt-3 border-t border-slate-200/80 dark:border-zinc-700/60 flex items-center justify-between text-[11px]">
                         <span class="text-slate-500">Output:</span>
@@ -241,7 +241,7 @@
                     </div>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Validasi 3-Way Match</h3>
                     <p class="text-xs text-slate-600 dark:text-zinc-400 mt-2 leading-relaxed">
-                        Sistem mengaudit kesesuaian nilai 3 berkas: <strong>PO Acuan</strong> vs <strong>DO Fisik Diterima</strong> vs <strong>Invoice Vendor</strong> (toleransi pembulatan $\le$ Rp 1.000). Jika cocok, Tim TC menyetujui tagihan.
+                        Sistem mengaudit kesesuaian nilai 3 berkas: <strong>PO Acuan</strong> vs <strong>DO Pengiriman</strong> vs <strong>Invoice Vendor</strong> (toleransi pembulatan $\le$ Rp 1.000). Jika cocok, Tim TC menyetujui tagihan.
                     </p>
                     <div class="mt-4 pt-3 border-t border-slate-200/80 dark:border-zinc-700/60 flex items-center justify-between text-[11px]">
                         <span class="text-slate-500">Output:</span>
@@ -249,17 +249,17 @@
                     </div>
                 </div>
 
-                <!-- Step 6: PR & SAP Posting -->
+                <!-- Step 6: Pembayaran Invoice oleh SPV -->
                 <div class="relative bg-slate-50/80 dark:bg-zinc-800/50 rounded-xl p-5 border-2 border-purple-200 dark:border-purple-900/60 hover:shadow-md transition">
                     <div class="flex items-center justify-between mb-3">
                         <span class="inline-flex items-center justify-center size-8 rounded-lg bg-purple-600 text-white font-extrabold text-sm shadow-xs">06</span>
                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200">
-                            Aktor: Tim TC & Finance
+                            Aktor: Tim TC / SPV
                         </span>
                     </div>
-                    <h3 class="font-bold text-slate-900 dark:text-white text-base">Payment Request & SAP</h3>
+                    <h3 class="font-bold text-slate-900 dark:text-white text-base">Pembayaran Invoice oleh SPV</h3>
                     <p class="text-xs text-slate-600 dark:text-zinc-400 mt-2 leading-relaxed">
-                        Tim TC membundel invoice ke berkas PR untuk diajukan ke Finance. Setelah dana cair, nomor Dokumen SAP diinput dan tagihan berstatus Lunas.
+                        SPV membayarkan sejumlah nominal tagihan invoice (penuh atau bertahap) beserta bukti transfer opsional. Email notifikasi pembayaran otomatis dikirim ke Vendor. (Fitur PR &amp; SAP Posting: <em>maybe soon to be develop</em>).
                     </p>
                     <div class="mt-4 pt-3 border-t border-slate-200/80 dark:border-zinc-700/60 flex items-center justify-between text-[11px]">
                         <span class="text-slate-500">Output:</span>
@@ -410,10 +410,14 @@
                             <td class="py-3 px-4 text-center text-slate-400">- Tidak Berhak</td>
                         </tr>
                         <tr>
-                            <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">Pembuatan Payment Request (PR) & Dokumen SAP</td>
+                            <td class="py-3 px-4 font-semibold text-slate-900 dark:text-white">Pembayaran Tagihan (Invoice) oleh SPV</td>
                             <td class="py-3 px-4 text-center text-emerald-600 font-bold">✓ Penuh</td>
                             <td class="py-3 px-4 text-center text-emerald-600 font-bold">✓ Penuh</td>
                             <td class="py-3 px-4 text-center text-slate-400">- Hanya Pantau Lunas</td>
+                        </tr>
+                        <tr>
+                            <td class="py-3 px-4 font-semibold text-slate-400">Payment Request (PR) &amp; Dokumen SAP</td>
+                            <td colspan="3" class="py-3 px-4 text-center text-amber-600 italic font-semibold">Disabled — maybe soon to be develop</td>
                         </tr>
                     </tbody>
                 </table>
@@ -497,19 +501,17 @@
                 </div>
             </div>
 
-            <!-- Modul 4: PR & SAP Posting -->
+            <!-- Modul 4: Pembayaran Invoice oleh SPV -->
             <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-bold text-xs">4</span>
-                    <h3 class="font-bold text-slate-900 dark:text-white text-base">Pembuatan Payment Request (PR) & Dokumen SAP</h3>
+                    <h3 class="font-bold text-slate-900 dark:text-white text-base">Pembayaran Invoice oleh SPV (Lunas / Sebagian)</h3>
                 </div>
                 <div class="space-y-2 text-xs sm:text-sm text-slate-600 dark:text-zinc-400 pl-10">
-                    <p>1. Buka menu <strong>Payment Request (PR)</strong> ➔ Klik <strong>+ Buat Pengajuan PR</strong>.</p>
-                    <p>2. Centang tagihan-tagihan vendor yang sudah disetujui, pilih nomor rekening bank tujuan vendor, dan tentukan nominal bayar.</p>
-                    <p>3. Cetak lembar pengajuan PR untuk diserahkan ke Pejabat Otorisasi & Finance.</p>
-                    <p>4. Setelah Finance mentransfer dana, buka menu <strong>Dokumen Posting SAP</strong> ➔ Klik <strong>+ Catat Posting SAP</strong>.</p>
-                    <p>5. Masukkan <strong>Nomor Dokumen SAP</strong> (misal: <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 font-mono text-purple-600">5100012345</code>), tanggal transfer, dan lampirkan bukti bayar transfer.</p>
-                    <p>6. Klik Simpan. Tagihan otomatis berganti status menjadi <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Lunas (Paid)</span>.</p>
+                    <p>1. Buka detail tagihan pada menu <strong>Tagihan (Invoice)</strong> lalu klik tombol <strong>Bayar Invoice Sekarang</strong>.</p>
+                    <p>2. Masukkan nominal pembayaran (bisa langsung penuh sesuai sisa tagihan atau sebagian/bertahap), tanggal bayar, catatan, dan bukti transfer (opsional).</p>
+                    <p>3. Klik <strong>Simpan Pembayaran</strong>. Jika nominal lunas, status invoice otomatis menjadi <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Lunas (Paid)</span> dan email notifikasi terkirim ke Vendor.</p>
+                    <p class="text-xs italic text-amber-600 dark:text-amber-400">Catatan: Modul Payment Request (PR), Dokumen Posting SAP, dan Tahapan Pembayaran saat ini dinonaktifkan (maybe soon to be develop).</p>
                 </div>
             </div>
         </div>
@@ -586,7 +588,7 @@
                 </div>
                 <div class="space-y-2 text-xs sm:text-sm text-slate-600 dark:text-zinc-400 pl-10">
                     <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg border border-emerald-200/60 dark:border-emerald-900/40 text-emerald-900 dark:text-emerald-200 text-xs mb-2">
-                        <strong>✅ Syarat Mutlak Tagihan:</strong> Pengiriman Anda harus sudah diverifikasi dan berstatus <span class="font-bold underline">Terkonfirmasi Tim TC</span>. Surat Jalan yang belum diverifikasi tidak akan muncul di form tagihan.
+                        <strong>✅ Syarat Mutlak Tagihan:</strong> Anda cukup membuat Surat Jalan (DO) terlebih dahulu (status Menunggu Konfirmasi atau Terkonfirmasi Tim TC). DO yang berstatus Ditolak tidak dapat ditagihkan.
                     </div>
                     <p>1. Buka menu <strong>Tagihan (Invoice)</strong> lalu klik tombol <strong>+ Ajukan Tagihan Baru</strong>.</p>
                     <p>2. Centang item-item Surat Jalan yang sudah terkonfirmasi yang ingin Anda tagihkan.</p>
@@ -679,8 +681,8 @@
                     <flux:icon icon="chevron-down" class="size-4 text-slate-400 transition-transform duration-200" ::class="openFaq === 2 ? 'rotate-180' : ''" />
                 </button>
                 <div x-show="openFaq === 2" x-collapse class="px-4 pb-4 text-xs sm:text-sm text-slate-600 dark:text-zinc-400 space-y-2 border-t border-slate-100 dark:border-zinc-800/80 pt-3">
-                    <p>Pengiriman (Surat Jalan DO) hanya bisa ditagihkan jika statusnya sudah <strong class="text-emerald-600">Terkonfirmasi Tim TC</strong>.</p>
-                    <p>Jika pengiriman Anda masih berstatus <strong class="text-amber-600">Menunggu Verifikasi Tim TC</strong>, harap hubungi Tim TC di lokasi pelatihan untuk segera melakukan konfirmasi penerimaan fisik di sistem.</p>
+                    <p>Pengiriman (Surat Jalan DO) dapat langsung ditagihkan setelah DO dibuat (status <strong class="text-amber-600">Menunggu Verifikasi Tim TC</strong> atau <strong class="text-emerald-600">Terkonfirmasi Tim TC</strong>).</p>
+                    <p>Jika DO tidak muncul, pastikan item pada DO tersebut belum pernah ditagihkan di invoice aktif lain dan DO tersebut tidak berstatus <strong class="text-rose-600">Ditolak</strong>.</p>
                 </div>
             </div>
 

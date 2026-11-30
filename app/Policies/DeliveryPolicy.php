@@ -48,4 +48,3 @@ class DeliveryPolicy
         return false;
     }
 }
-

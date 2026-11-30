@@ -24,4 +24,3 @@ class PaymentRequestFactory extends Factory
         ];
     }
 }
-

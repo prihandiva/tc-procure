@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Deliveries;
 
-use App\Enums\DeliveryStatus;
 use App\Models\Delivery;
 use App\Models\Vendor;
 use App\Services\ProcurementQueueService;
@@ -18,9 +17,13 @@ class Index extends Component
     use WithPagination;
 
     public string $search = '';
+
     public string $status = 'all';
+
     public string $vendor_id = 'all';
+
     public string $date_from = '';
+
     public string $date_to = '';
 
     public function updatingSearch(): void
@@ -76,4 +79,3 @@ class Index extends Component
         ]);
     }
 }
-

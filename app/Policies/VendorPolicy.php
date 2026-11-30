@@ -36,4 +36,3 @@ class VendorPolicy
         return $user->isSuperAdmin();
     }
 }
-

@@ -23,10 +23,9 @@ class DocumentController extends Controller
 
         $headers = [
             'Content-Type' => $document->mime,
-            'Content-Disposition' => ($request->boolean('download') ? 'attachment' : 'inline') . '; filename="' . addslashes($document->original_name) . '"',
+            'Content-Disposition' => ($request->boolean('download') ? 'attachment' : 'inline').'; filename="'.addslashes($document->original_name).'"',
         ];
 
         return response()->file(Storage::disk('local')->path($document->path), $headers);
     }
 }
-

@@ -2,8 +2,6 @@
 
 namespace App\Livewire\PurchaseOrders;
 
-use App\Enums\PoStatus;
-use App\Enums\PoType;
 use App\Models\PurchaseOrder;
 use App\Models\Vendor;
 use Illuminate\Support\Facades\Auth;
@@ -18,10 +16,15 @@ class Index extends Component
     use WithPagination;
 
     public string $search = '';
+
     public string $status = 'all';
+
     public string $type = 'all';
+
     public string $vendor_id = 'all';
+
     public string $date_from = '';
+
     public string $date_to = '';
 
     public function updatingSearch(): void
@@ -61,7 +64,7 @@ class Index extends Component
         $user = Auth::user();
 
         $query = PurchaseOrder::query()
-            ->with(['vendor', 'poItems.deliveryItems.delivery'])
+            ->with(['vendor', 'poItems.deliveryItems.delivery', 'invoices'])
             ->withCount(['deliveries', 'invoices'])
             ->when($this->search, function ($q) {
                 $q->where(function ($sub) {
@@ -87,4 +90,3 @@ class Index extends Component
         ]);
     }
 }
-

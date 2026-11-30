@@ -41,4 +41,3 @@ class InvoiceLine extends Model
         return $this->belongsTo(DeliveryItem::class);
     }
 }
-

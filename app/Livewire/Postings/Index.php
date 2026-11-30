@@ -15,7 +15,9 @@ class Index extends Component
     use WithPagination;
 
     public string $search = '';
+
     public string $date_from = '';
+
     public string $date_to = '';
 
     public function updatingSearch(): void
@@ -64,4 +66,3 @@ class Index extends Component
         ]);
     }
 }
-

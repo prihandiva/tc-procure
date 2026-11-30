@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use App\Enums\DeliveryStatus;
-use App\Support\DocumentNumberSuggester;
 use App\Traits\BelongsToVendor;
 use App\Traits\HasAuditTrail;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +13,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property string $code
+ * @property int $purchase_order_id
+ * @property int $vendor_id
+ * @property CarbonInterface|null $delivery_date
+ * @property string|null $vendor_do_number
+ * @property DeliveryStatus $status
+ * @property string|null $reject_reason
+ * @property string|null $notes
+ * @property-read Vendor|null $vendor
+ * @property-read PurchaseOrder|null $purchaseOrder
+ * @property-read float $total_qty_sent
+ * @property-read float $total_qty_received
+ */
 class Delivery extends Model
 {
     use BelongsToVendor, HasAuditTrail, HasFactory, SoftDeletes;
@@ -119,19 +134,19 @@ class Delivery extends Model
         return $this->isConfirmed() && $this->deliveryItems->where('is_invoiced', false)->isNotEmpty();
     }
 
+    public function isFullyInvoiced(): bool
+    {
+        return $this->deliveryItems->isNotEmpty()
+            && $this->deliveryItems->every(fn (DeliveryItem $item) => (bool) $item->is_invoiced);
+    }
+
     /**
-     * Suggest default delivery/DO code pre-filled from the Purchase Order number.
-     * Falls back to `{po_number}-2`, `-3`, ... when partial deliveries already exist.
+     * Suggest default delivery/DO code pre-filled directly from the Purchase Order number.
+     * Multiple deliveries for the same PO are allowed to share the PO number; uniqueness lives on `id`.
      */
     public static function suggestCodeForPo(PurchaseOrder $po): string
     {
-        return DocumentNumberSuggester::fromPo(
-            $po,
-            fn (string $candidate) => static::withoutGlobalScopes()
-                ->withTrashed()
-                ->where('code', $candidate)
-                ->exists()
-        );
+        return trim($po->po_number);
     }
 
     /**
@@ -157,4 +172,3 @@ class Delivery extends Model
         return sprintf('%s%05d', $prefix, $nextSeq);
     }
 }
-

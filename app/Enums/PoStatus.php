@@ -34,4 +34,3 @@ enum PoStatus: string
         return $this->color();
     }
 }
-

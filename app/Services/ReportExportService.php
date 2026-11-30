@@ -2,9 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\DeliveryStatus;
-use App\Enums\InvoiceStatus;
-use App\Enums\PoStatus;
 use App\Models\Delivery;
 use App\Models\Invoice;
 use App\Models\Posting;
@@ -18,6 +15,7 @@ use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Color;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -51,7 +49,7 @@ class ReportExportService
 
     private function queryPurchaseOrders(?Carbon $from, ?Carbon $to, ?int $vendorId, ?string $status): Collection
     {
-        return PurchaseOrder::with(['vendor', 'poItems'])
+        return PurchaseOrder::with(['vendor', 'poItems.deliveryItems.delivery', 'invoices'])
             ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($from, fn ($q) => $q->whereDate('po_date', '>=', $from))
@@ -98,40 +96,7 @@ class ReportExportService
 
     private function queryVendorBalances(?int $vendorId): Collection
     {
-        return Vendor::active()
-            ->when($vendorId, fn ($q) => $q->where('id', $vendorId))
-            ->with(['purchaseOrders' => function ($q) {
-                $q->where('status', PoStatus::ACTIVE)->with('poItems');
-            }])
-            ->get()
-            ->map(function ($vendor) {
-                $pos = $vendor->purchaseOrders;
-                $poValue = (int) $pos->sum(fn ($p) => (int) $p->total_amount);
-                $deliveredValue = (int) $pos->sum(fn ($p) => (int) $p->total_amount_delivered);
-                $remainingValue = max(0, $poValue - $deliveredValue);
-
-                $invoices = Invoice::where('vendor_id', $vendor->id)->get();
-                $invoicedValue = (int) $invoices->whereIn('status', [
-                    InvoiceStatus::SUBMITTED,
-                    InvoiceStatus::APPROVED,
-                    InvoiceStatus::IN_PAYMENT,
-                    InvoiceStatus::PAID,
-                ])->sum(fn ($i) => (int) $i->total_amount);
-
-                $paidValue = (int) $invoices->where('status', InvoiceStatus::PAID)->sum(fn ($i) => (int) $i->total_amount);
-
-                return [
-                    'id' => $vendor->id,
-                    'name' => $vendor->name,
-                    'active_po_count' => $pos->count(),
-                    'po_value' => $poValue,
-                    'delivered_value' => $deliveredValue,
-                    'remaining_value' => $remainingValue,
-                    'invoiced_value' => $invoicedValue,
-                    'paid_value' => $paidValue,
-                    'unpaid_value' => max(0, $invoicedValue - $paidValue),
-                ];
-            });
+        return app(VendorBalanceService::class)->summarize($vendorId);
     }
 
     /**
@@ -140,7 +105,7 @@ class ReportExportService
     public function generateExcel(string $reportType, array $filters, User $user): StreamedResponse
     {
         $data = $this->queryData($reportType, $filters, $user);
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
 
         $reportTitle = $this->getReportTitle($reportType);
@@ -152,14 +117,14 @@ class ReportExportService
         $sheet->mergeCells('A1:H1');
         $sheet->mergeCells('A2:H2');
 
-        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('1E3A8A'));
-        $sheet->getStyle('A2')->getFont()->setBold(true)->setSize(12)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('4338CA'));
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->setColor(new Color('1E3A8A'));
+        $sheet->getStyle('A2')->getFont()->setBold(true)->setSize(12)->setColor(new Color('4338CA'));
 
         // Filter metadata
         $filterDesc = $this->getFilterDescription($filters, $user);
-        $sheet->setCellValue('A3', 'Filter: ' . $filterDesc . ' | Dicetak Pada: ' . now()->translatedFormat('d F Y H:i') . ' WIB oleh: ' . $user->name);
+        $sheet->setCellValue('A3', 'Filter: '.$filterDesc.' | Dicetak Pada: '.now()->translatedFormat('d F Y H:i').' WIB oleh: '.$user->name);
         $sheet->mergeCells('A3:H3');
-        $sheet->getStyle('A3')->getFont()->setItalic(true)->setSize(9)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('64748B'));
+        $sheet->getStyle('A3')->getFont()->setItalic(true)->setSize(9)->setColor(new Color('64748B'));
 
         $startRow = 5;
 
@@ -338,7 +303,7 @@ class ReportExportService
             $sheet->setCellValue("C{$row}", $inv->purchaseOrder?->po_number ?? '-');
             $sheet->setCellValue("D{$row}", $inv->vendor?->name ?? '-');
             $sheet->setCellValue("E{$row}", $inv->invoice_date->format('d/m/Y'));
-            $sheet->setCellValue("F{$row}", $inv->due_date ? $inv->due_date->format('d/m/Y') . ($inv->isOverdue() ? ' (Overdue)' : '') : '-');
+            $sheet->setCellValue("F{$row}", $inv->due_date ? $inv->due_date->format('d/m/Y').($inv->isOverdue() ? ' (Overdue)' : '') : '-');
             $sheet->setCellValue("G{$row}", $amount);
             $sheet->setCellValue("H{$row}", $inv->isThreeWayMatched() ? 'Valid (Match)' : 'Anomali');
             $sheet->setCellValue("I{$row}", $inv->status->label());
@@ -405,7 +370,7 @@ class ReportExportService
 
     private function buildVendorBalancesExcel($sheet, Collection $data, int $startRow): void
     {
-        $headers = ['No', 'Nama Rekanan Vendor', 'PO Aktif', 'Plafon PO (Rp)', 'Diterima Fisik (Rp)', 'Sisa Kuota (Rp)', 'Total Ditagih (Rp)', 'Lunas SAP (Rp)', 'Sisa Tagihan (Rp)'];
+        $headers = ['No', 'Nama Rekanan Vendor', 'PO Aktif', 'Plafon PO (Rp)', 'Diterima Fisik (Rp)', 'Sisa Kuota (Rp)', 'Total Ditagih (Rp)', 'Sudah Dibayar (Rp)', 'Sisa Tagihan (Rp)'];
         $this->setTableHeaders($sheet, $headers, $startRow);
 
         $row = $startRow + 1;
@@ -520,26 +485,26 @@ class ReportExportService
         $parts = [];
 
         if (! empty($filters['date_from']) && ! empty($filters['date_to'])) {
-            $parts[] = 'Periode: ' . Carbon::parse($filters['date_from'])->format('d/m/Y') . ' s/d ' . Carbon::parse($filters['date_to'])->format('d/m/Y');
+            $parts[] = 'Periode: '.Carbon::parse($filters['date_from'])->format('d/m/Y').' s/d '.Carbon::parse($filters['date_to'])->format('d/m/Y');
         } elseif (! empty($filters['date_from'])) {
-            $parts[] = 'Mulai: ' . Carbon::parse($filters['date_from'])->format('d/m/Y');
+            $parts[] = 'Mulai: '.Carbon::parse($filters['date_from'])->format('d/m/Y');
         } elseif (! empty($filters['date_to'])) {
-            $parts[] = 'Sampai: ' . Carbon::parse($filters['date_to'])->format('d/m/Y');
+            $parts[] = 'Sampai: '.Carbon::parse($filters['date_to'])->format('d/m/Y');
         } else {
             $parts[] = 'Semua Periode (Tanpa Filter Tanggal)';
         }
 
         if ($user->isVendor()) {
-            $parts[] = 'Rekanan: ' . ($user->vendor?->name ?? 'Vendor Anda');
+            $parts[] = 'Rekanan: '.($user->vendor?->name ?? 'Vendor Anda');
         } elseif (! empty($filters['vendor_id']) && $filters['vendor_id'] !== 'all') {
             $v = Vendor::find($filters['vendor_id']);
-            $parts[] = 'Rekanan: ' . ($v?->name ?? 'ID #' . $filters['vendor_id']);
+            $parts[] = 'Rekanan: '.($v?->name ?? 'ID #'.$filters['vendor_id']);
         } else {
             $parts[] = 'Semua Rekanan';
         }
 
         if (! empty($filters['status']) && $filters['status'] !== 'all') {
-            $parts[] = 'Status: ' . ucfirst($filters['status']);
+            $parts[] = 'Status: '.ucfirst($filters['status']);
         } else {
             $parts[] = 'Semua Status';
         }
@@ -547,4 +512,3 @@ class ReportExportService
         return implode(' • ', $parts);
     }
 }
-

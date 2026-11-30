@@ -51,23 +51,28 @@ class ProcurementQueueService
     }
 
     /**
-     * POs that have confirmed deliveries with uninvoiced delivery items.
+     * POs that have deliveries (submitted or confirmed) with uninvoiced delivery items.
      * Returns mapped summary arrays ready for cards and notification bell.
      *
      * @return Collection<int, array{po: PurchaseOrder, deliveries_count: int, delivery_codes: array<int, string>, items_count: int, estimated_amount: int}>
      */
     public function readyForInvoicingPos(User $user, ?int $limit = null): Collection
     {
+        $billableStatuses = [
+            DeliveryStatus::SUBMITTED->value,
+            DeliveryStatus::CONFIRMED->value,
+        ];
+
         $pos = PurchaseOrder::query()
             ->when($user->isVendor(), fn ($q) => $q->where('vendor_id', $user->vendor_id))
-            ->whereHas('deliveries', function ($d) {
-                $d->where('status', DeliveryStatus::CONFIRMED->value)
+            ->whereHas('deliveries', function ($d) use ($billableStatuses) {
+                $d->whereIn('status', $billableStatuses)
                     ->whereHas('deliveryItems', fn ($di) => $di->where('is_invoiced', false));
             })
             ->with([
                 'vendor',
-                'deliveries' => function ($d) {
-                    $d->where('status', DeliveryStatus::CONFIRMED->value)
+                'deliveries' => function ($d) use ($billableStatuses) {
+                    $d->whereIn('status', $billableStatuses)
                         ->whereHas('deliveryItems', fn ($di) => $di->where('is_invoiced', false))
                         ->with(['deliveryItems' => fn ($di) => $di->where('is_invoiced', false)->with('poItem')]);
                 },
@@ -119,24 +124,92 @@ class ProcurementQueueService
     }
 
     /**
-     * Approved invoices ready to be bundled into a Payment Request (SPV / Superadmin only).
+     * Invoices waiting for SPV payment (approved or partially paid).
      *
      * @return Collection<int, Invoice>
      */
-    public function readyForPaymentRequestInvoices(User $user, ?int $limit = null): Collection
+    public function readyForPaymentInvoices(User $user, ?int $limit = null): Collection
     {
         if ($user->isVendor()) {
             return collect();
         }
 
         $query = Invoice::query()
-            ->where('status', InvoiceStatus::APPROVED->value)
-            ->whereDoesntHave('paymentRequests')
+            ->whereIn('status', [InvoiceStatus::APPROVED->value, InvoiceStatus::IN_PAYMENT->value])
             ->with(['vendor', 'purchaseOrder'])
             ->latest('invoice_date')
             ->latest('id');
 
         return $limit ? $query->take($limit)->get() : $query->get();
     }
-}
 
+    /**
+     * Lightweight SQL counts for the global header notification bell.
+     *
+     * @return array{incoming_pos: int, pending_dos: int, ready_invoices: int, pending_invoices: int, ready_for_payment: int, total: int}
+     */
+    public function headerCounts(User $user): array
+    {
+        $isVendor = $user->isVendor();
+
+        $pendingDosCount = Delivery::query()
+            ->when($isVendor, fn ($q) => $q->where('vendor_id', $user->vendor_id))
+            ->where('status', DeliveryStatus::SUBMITTED->value)
+            ->count();
+
+        $invoiceStatuses = $isVendor
+            ? [InvoiceStatus::SUBMITTED->value, InvoiceStatus::REJECTED->value]
+            : [InvoiceStatus::SUBMITTED->value];
+
+        $pendingInvoicesCount = Invoice::query()
+            ->when($isVendor, fn ($q) => $q->where('vendor_id', $user->vendor_id))
+            ->whereIn('status', $invoiceStatuses)
+            ->count();
+
+        $readyForPaymentCount = $isVendor
+            ? 0
+            : Invoice::query()
+                ->whereIn('status', [InvoiceStatus::APPROVED->value, InvoiceStatus::IN_PAYMENT->value])
+                ->count();
+
+        $billableStatuses = [
+            DeliveryStatus::SUBMITTED->value,
+            DeliveryStatus::CONFIRMED->value,
+        ];
+
+        $readyInvoicesCount = $isVendor
+            ? PurchaseOrder::query()
+                ->where('vendor_id', $user->vendor_id)
+                ->whereHas('deliveries', function ($d) use ($billableStatuses) {
+                    $d->whereIn('status', $billableStatuses)
+                        ->whereHas('deliveryItems', fn ($di) => $di->where('is_invoiced', false));
+                })
+                ->count()
+            : 0;
+
+        $incomingPosCount = $this->readyForDeliveryPos($user)->count();
+
+        $total = $isVendor
+            ? ($incomingPosCount + $pendingDosCount + $readyInvoicesCount + $pendingInvoicesCount)
+            : ($incomingPosCount + $pendingDosCount + $pendingInvoicesCount + $readyForPaymentCount);
+
+        return [
+            'incoming_pos' => $incomingPosCount,
+            'pending_dos' => $pendingDosCount,
+            'ready_invoices' => $readyInvoicesCount,
+            'pending_invoices' => $pendingInvoicesCount,
+            'ready_for_payment' => $readyForPaymentCount,
+            'total' => $total,
+        ];
+    }
+
+    /**
+     * Disabled: Payment Request feature is marked "maybe soon to be develop".
+     *
+     * @return Collection<int, Invoice>
+     */
+    public function readyForPaymentRequestInvoices(User $user, ?int $limit = null): Collection
+    {
+        return collect();
+    }
+}

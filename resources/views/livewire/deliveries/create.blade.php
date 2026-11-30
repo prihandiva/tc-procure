@@ -45,7 +45,7 @@
                 <div>
                     <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Nomor Surat Pengiriman (DO) *</label>
                     <input type="text" wire:model="code" placeholder="Otomatis terisi Nomor PO acuan (dapat diubah)" class="w-full px-3 py-2 text-sm font-mono font-semibold border border-zinc-300 rounded-lg dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                    <p class="text-[11px] text-zinc-400 mt-1">Otomatis terisi mengikuti Nomor PO acuan &amp; tetap dapat diedit sesuai kebutuhan (misal: akhiran -2 untuk pengiriman bertahap).</p>
+                    <p class="text-[11px] text-zinc-400 mt-1">Otomatis terisi mengikuti Nomor PO acuan (boleh sama dengan DO lain pada PO yang sama karena identitas unik tersimpan pada ID sistem).</p>
                     @error('code') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
                 </div>
 

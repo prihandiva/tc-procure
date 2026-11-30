@@ -24,4 +24,3 @@ trait BelongsToVendor
         return $this->belongsTo(Vendor::class);
     }
 }
-

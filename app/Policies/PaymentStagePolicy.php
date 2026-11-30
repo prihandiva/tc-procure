@@ -14,17 +14,16 @@ class PaymentStagePolicy
 
     public function create(User $user): bool
     {
-        return $user->isSuperAdmin();
+        return false;
     }
 
     public function update(User $user, PaymentStage $stage): bool
     {
-        return $user->isSuperAdmin();
+        return false;
     }
 
     public function delete(User $user, PaymentStage $stage): bool
     {
-        return $user->isSuperAdmin();
+        return false;
     }
 }
-

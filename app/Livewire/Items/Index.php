@@ -16,16 +16,24 @@ class Index extends Component
     use WithPagination;
 
     public string $search = '';
+
     public string $type = 'all';
+
     public string $status = 'all';
 
     // Form Modal state
     public bool $showModal = false;
+
     public ?int $editingItemId = null;
+
     public string $name = '';
+
     public string $unit = 'pc';
+
     public string $itemType = 'goods';
+
     public ?int $default_price = null;
+
     public bool $is_active = true;
 
     protected function rules(): array
@@ -148,4 +156,3 @@ class Index extends Component
         return view('livewire.items.index', compact('items'));
     }
 }
-

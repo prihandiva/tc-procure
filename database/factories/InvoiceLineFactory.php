@@ -25,4 +25,3 @@ class InvoiceLineFactory extends Factory
         ];
     }
 }
-

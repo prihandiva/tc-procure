@@ -41,4 +41,3 @@ class DeliveryFactory extends Factory
         ]);
     }
 }
-

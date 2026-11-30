@@ -3,16 +3,30 @@
 namespace App\Models;
 
 use App\Enums\DeliveryStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\PoStatus;
 use App\Enums\PoType;
 use App\Traits\BelongsToVendor;
 use App\Traits\HasAuditTrail;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property int $id
+ * @property string $po_number
+ * @property PoType $type
+ * @property int $vendor_id
+ * @property CarbonInterface|null $po_date
+ * @property PoStatus $status
+ * @property string|null $notes
+ * @property-read Vendor|null $vendor
+ * @property-read int $total_amount
+ * @property-read int $total_amount_delivered
+ */
 class PurchaseOrder extends Model
 {
     use BelongsToVendor, HasAuditTrail, HasFactory, SoftDeletes;
@@ -136,8 +150,14 @@ class PurchaseOrder extends Model
      */
     public function getTotalAmountInvoicedAttribute(): int
     {
+        if ($this->relationLoaded('invoices')) {
+            return (int) $this->invoices
+                ->reject(fn (Invoice $invoice) => in_array($invoice->status, [InvoiceStatus::REJECTED, InvoiceStatus::VOID], true))
+                ->sum('total_amount');
+        }
+
         return (int) $this->invoices()
-            ->whereNotIn('status', [\App\Enums\InvoiceStatus::REJECTED->value, \App\Enums\InvoiceStatus::VOID->value])
+            ->whereNotIn('status', [InvoiceStatus::REJECTED->value, InvoiceStatus::VOID->value])
             ->sum('total_amount');
     }
 
@@ -154,9 +174,13 @@ class PurchaseOrder extends Model
      */
     public function getTotalAmountPaidAttribute(): int
     {
-        return (int) $this->invoices()
-            ->where('status', \App\Enums\InvoiceStatus::PAID->value)
-            ->sum('total_amount');
+        $invoices = $this->relationLoaded('invoices')
+            ? $this->invoices->reject(fn (Invoice $invoice) => in_array($invoice->status, [InvoiceStatus::REJECTED, InvoiceStatus::VOID], true))
+            : $this->invoices()
+                ->whereNotIn('status', [InvoiceStatus::REJECTED->value, InvoiceStatus::VOID->value])
+                ->get();
+
+        return (int) $invoices->sum(fn (Invoice $invoice) => $invoice->effective_paid_amount);
     }
 
     /**
@@ -176,17 +200,71 @@ class PurchaseOrder extends Model
     }
 
     /**
-     * Check if all invoices are paid
+     * Check if all active invoices are paid
      */
     public function getIsPaidInFullAttribute(): bool
     {
-        return $this->invoices()->exists() &&
-            $this->invoices()->where('status', '!=', \App\Enums\InvoiceStatus::PAID->value)->doesntExist();
+        $activeInvoices = $this->relationLoaded('invoices')
+            ? $this->invoices->reject(fn (Invoice $invoice) => in_array($invoice->status, [InvoiceStatus::REJECTED, InvoiceStatus::VOID], true))
+            : $this->invoices()
+                ->whereNotIn('status', [InvoiceStatus::REJECTED->value, InvoiceStatus::VOID->value])
+                ->get();
+
+        return $activeInvoices->isNotEmpty()
+            && $activeInvoices->every(fn (Invoice $invoice) => $invoice->status === InvoiceStatus::PAID);
+    }
+
+    /**
+     * Automatically mark active PO as completed once all items are confirmed delivered,
+     * no uninvoiced confirmed delivery items remain, and all active invoices are paid.
+     */
+    public function markCompletedIfEligible(): bool
+    {
+        if ($this->status !== PoStatus::ACTIVE) {
+            return false;
+        }
+
+        $this->load(['poItems.deliveryItems.delivery', 'invoices']);
+
+        if (! $this->is_delivery_completed || ! $this->is_paid_in_full) {
+            return false;
+        }
+
+        $hasPendingDelivery = $this->deliveries()
+            ->where('status', DeliveryStatus::SUBMITTED->value)
+            ->exists();
+
+        if ($hasPendingDelivery) {
+            return false;
+        }
+
+        $hasUninvoicedConfirmedItems = DeliveryItem::query()
+            ->where('is_invoiced', false)
+            ->whereHas('delivery', function ($q) {
+                $q->where('purchase_order_id', $this->id)
+                    ->where('status', DeliveryStatus::CONFIRMED->value);
+            })
+            ->exists();
+
+        if ($hasUninvoicedConfirmedItems) {
+            return false;
+        }
+
+        $this->update(['status' => PoStatus::COMPLETED]);
+
+        AuditLog::log('completed', $this, [
+            'po_number' => $this->po_number,
+            'status' => PoStatus::COMPLETED->value,
+        ], [
+            'status' => PoStatus::ACTIVE->value,
+        ]);
+
+        return true;
     }
 
     public function isNonPo(): bool
     {
-        return $this->type === \App\Enums\PoType::NON_PO;
+        return $this->type === PoType::NON_PO;
     }
 
     /**
@@ -197,4 +275,3 @@ class PurchaseOrder extends Model
         return $this->deliveries()->doesntExist();
     }
 }
-
