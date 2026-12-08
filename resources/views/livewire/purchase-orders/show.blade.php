@@ -38,9 +38,9 @@
                     @endif
                 </div>
                 <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-2">
-                    <span>Vendor: <strong class="text-slate-800 dark:text-zinc-200">{{ $purchaseOrder->vendor->name }}</strong></span>
+                    <span>Vendor: <strong class="text-slate-800 dark:text-zinc-200">{{ $purchaseOrder->vendor?->name ?? '-' }}</strong></span>
                     <span class="text-slate-300 dark:text-zinc-700">&bull;</span>
-                    <span>Tgl PO: <strong class="text-slate-800 dark:text-zinc-200">{{ $purchaseOrder->po_date->translatedFormat('d F Y') }}</strong></span>
+                    <span>Tgl PO: <strong class="text-slate-800 dark:text-zinc-200">{{ $purchaseOrder->po_date?->translatedFormat('d F Y') ?? '-' }}</strong></span>
                 </p>
             </div>
         </div>
@@ -250,7 +250,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
-                        @foreach ($purchaseOrder->poItems as $item)
+                        @forelse ($purchaseOrder->poItems as $item)
                             <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                                 <td class="px-6 py-4 font-bold text-slate-900 dark:text-white">{{ $item->item_name }}</td>
                                 <td class="px-6 py-4 text-center font-mono text-xs text-slate-500">{{ $item->unit }}</td>
@@ -260,7 +260,13 @@
                                 <td class="px-6 py-4 text-right text-slate-600 dark:text-zinc-400">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
                                 <td class="px-6 py-4 text-right font-bold text-slate-900 dark:text-white">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
                             </tr>
-                        @endforeach
+                        @empty
+                            <tr>
+                                <td colspan="7" class="px-6 py-8 text-center text-xs text-slate-400">
+                                    Belum ada item barang/jasa pada PO ini.
+                                </td>
+                            </tr>
+                        @endforelse
                     </tbody>
                     <tfoot class="bg-slate-50/80 dark:bg-zinc-800/60 font-bold">
                         <tr>
@@ -299,7 +305,7 @@
                             @foreach ($purchaseOrder->deliveries as $deliv)
                                 <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                                     <td class="px-6 py-4 font-bold text-slate-900 dark:text-white">{{ $deliv->code }}</td>
-                                    <td class="px-6 py-4 text-xs text-slate-500">{{ $deliv->delivery_date->format('d M Y') }}</td>
+                                    <td class="px-6 py-4 text-xs text-slate-500">{{ $deliv->delivery_date?->format('d M Y') ?? '-' }}</td>
                                     <td class="px-6 py-4 text-xs font-mono">{{ $deliv->vendor_do_number ?: '-' }}</td>
                                     <td class="px-6 py-4 text-center">
                                         <flux:badge size="sm" :color="$deliv->status->color()">
@@ -344,7 +350,7 @@
                             @foreach ($purchaseOrder->invoices as $inv)
                                 <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                                     <td class="px-6 py-4 font-bold text-slate-900 dark:text-white">{{ $inv->invoice_number }}</td>
-                                    <td class="px-6 py-4 text-xs text-slate-500">{{ $inv->invoice_date->format('d M Y') }}</td>
+                                    <td class="px-6 py-4 text-xs text-slate-500">{{ $inv->invoice_date?->format('d M Y') ?? '-' }}</td>
                                     <td class="px-6 py-4 text-right font-bold text-slate-900 dark:text-white">Rp {{ number_format($inv->total_amount, 0, ',', '.') }}</td>
                                     <td class="px-6 py-4 text-center">
                                         <flux:badge size="sm" :color="$inv->status->badgeColor()">
@@ -368,7 +374,7 @@
     <!-- Tab 4: Dokumen Lampiran -->
     @if ($activeTab === 'documents')
         <div class="space-y-6">
-            @if (! $isVendor)
+            @if ($canEdit)
                 <!-- Form Upload Tambahan Dokumen -->
                 <div class="rounded-2xl bg-white dark:bg-zinc-900 p-6 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4">
                     <h3 class="text-sm font-bold text-slate-900 dark:text-white">Unggah Berkas Lampiran PO Baru</h3>
@@ -380,6 +386,7 @@
                                     <option value="po">Dokumen PO Resmi</option>
                                     <option value="other">Lampiran Tambahan</option>
                                 </select>
+                                @error('document_type') <span class="text-xs text-rose-600 mt-1 block">{{ $message }}</span> @enderror
                             </div>
                             <div class="sm:col-span-2">
                                 <x-file-upload-camera

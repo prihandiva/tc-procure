@@ -298,7 +298,7 @@
                                 </td>
                                 <td class="px-6 py-4">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold {{ $account->isSuperAdmin() ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300' : ($account->isSpv() ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300') }}">
-                                        {{ $account->role->label() }}
+                                        {{ $account->role?->label() ?? '-' }}
                                     </span>
                                     @if ($account->vendor)
                                         <div class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{{ $account->vendor->name }}</div>

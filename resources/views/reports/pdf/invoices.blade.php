@@ -29,7 +29,7 @@
                     <td class="text-bold">{{ $inv->invoice_number }}</td>
                     <td>{{ $inv->purchaseOrder?->po_number ?? '-' }}</td>
                     <td>{{ $inv->vendor?->name ?? '-' }}</td>
-                    <td class="text-center">{{ $inv->invoice_date->format('d/m/Y') }}</td>
+                    <td class="text-center">{{ $inv->invoice_date?->format('d/m/Y') ?? '-' }}</td>
                     <td class="text-center">
                         {{ $inv->due_date?->format('d/m/Y') ?? '-' }}
                         @if ($inv->isOverdue())

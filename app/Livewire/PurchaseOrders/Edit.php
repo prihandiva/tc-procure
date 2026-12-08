@@ -13,9 +13,11 @@ use App\Models\PurchaseOrder;
 use App\Models\Vendor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\Features\SupportRedirects\Redirector;
@@ -77,11 +79,12 @@ class Edit extends Component
         return [
             'po_number' => 'required|string|max:100|unique:purchase_orders,po_number,'.$this->purchaseOrder->id,
             'type' => 'required|in:po,non_po',
-            'vendor_id' => 'required|exists:vendors,id',
+            'vendor_id' => ['required', Rule::exists('vendors', 'id')->whereNull('deleted_at')],
             'po_date' => 'required|date',
             'notes' => 'nullable|string|max:1000',
             'document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
             'items' => 'required|array|min:1',
+            'items.*.item_id' => 'nullable|integer|exists:items,id',
             'items.*.item_name' => 'required|string|max:255',
             'items.*.unit' => 'required|string|max:50',
             'items.*.qty_ordered' => 'required|numeric|min:0.01',
@@ -97,72 +100,78 @@ class Edit extends Component
             abort(403, 'PO tidak dapat diubah setelah ada pengiriman.');
         }
 
+        $this->po_number = trim($this->po_number);
         $this->validate();
 
-        return DB::transaction(function () {
-            $oldValues = $this->purchaseOrder->only(['po_number', 'type', 'vendor_id', 'po_date', 'notes']);
+        $storedPaths = [];
 
-            $this->purchaseOrder->update([
-                'po_number' => trim($this->po_number),
-                'type' => PoType::from($this->type),
-                'vendor_id' => $this->vendor_id,
-                'po_date' => $this->po_date,
-                'notes' => $this->notes ?: null,
-            ]);
+        try {
+            $updatedPo = DB::transaction(function () use (&$storedPaths) {
+                $lockedPo = PurchaseOrder::where('id', $this->purchaseOrder->id)->lockForUpdate()->firstOrFail();
 
-            // Sync PO Items: delete missing, update existing, insert new
-            $keptIds = [];
-            foreach ($this->items as $itemData) {
-                $payload = [
-                    'item_id' => ! empty($itemData['item_id']) ? (int) $itemData['item_id'] : null,
-                    'item_name' => trim($itemData['item_name']),
-                    'unit' => trim($itemData['unit']),
-                    'qty_ordered' => (float) $itemData['qty_ordered'],
-                    'unit_price' => (int) $itemData['unit_price'],
-                ];
-
-                if (! empty($itemData['id'])) {
-                    $item = PoItem::where('purchase_order_id', $this->purchaseOrder->id)->find($itemData['id']);
-                    if ($item) {
-                        $item->update($payload);
-                        $keptIds[] = $item->id;
-
-                        continue;
-                    }
+                if (! $lockedPo->canBeEdited()) {
+                    abort(403, 'PO tidak dapat diubah setelah ada pengiriman.');
                 }
 
-                $newItem = PoItem::create(array_merge($payload, [
-                    'purchase_order_id' => $this->purchaseOrder->id,
-                ]));
-                $keptIds[] = $newItem->id;
-            }
+                $oldValues = $lockedPo->only(['po_number', 'type', 'vendor_id', 'po_date', 'notes']);
 
-            // Delete items that were removed
-            PoItem::where('purchase_order_id', $this->purchaseOrder->id)
-                ->whereNotIn('id', $keptIds)
-                ->delete();
-
-            if ($this->document_file) {
-                $path = $this->document_file->store('documents/po', 'local');
-
-                Document::create([
-                    'documentable_type' => PurchaseOrder::class,
-                    'documentable_id' => $this->purchaseOrder->id,
-                    'type' => DocumentType::PO,
-                    'path' => $path,
-                    'original_name' => $this->document_file->getClientOriginalName(),
-                    'mime' => $this->document_file->getMimeType(),
-                    'size' => $this->document_file->getSize(),
-                    'uploaded_by' => Auth::id(),
+                $lockedPo->update([
+                    'po_number' => $this->po_number,
+                    'type' => PoType::from($this->type),
+                    'vendor_id' => $this->vendor_id,
+                    'po_date' => $this->po_date,
+                    'notes' => $this->notes ?: null,
                 ]);
-            }
 
-            AuditLog::log('updated', $this->purchaseOrder, $this->purchaseOrder->only(['po_number', 'vendor_id', 'type']), $oldValues);
+                // Sync PO Items: delete missing, update existing, insert new
+                $keptIds = [];
+                foreach ($this->items as $itemData) {
+                    $payload = [
+                        'item_id' => ! empty($itemData['item_id']) ? (int) $itemData['item_id'] : null,
+                        'item_name' => trim($itemData['item_name']),
+                        'unit' => trim($itemData['unit']),
+                        'qty_ordered' => (float) $itemData['qty_ordered'],
+                        'unit_price' => (int) $itemData['unit_price'],
+                    ];
 
-            session()->flash('success', "Purchase Order {$this->purchaseOrder->po_number} berhasil diperbarui.");
+                    if (! empty($itemData['id'])) {
+                        $item = PoItem::where('purchase_order_id', $lockedPo->id)->find($itemData['id']);
+                        if ($item) {
+                            $item->update($payload);
+                            $keptIds[] = $item->id;
 
-            return redirect()->route('purchase-orders.show', $this->purchaseOrder);
-        });
+                            continue;
+                        }
+                    }
+
+                    $newItem = PoItem::create(array_merge($payload, [
+                        'purchase_order_id' => $lockedPo->id,
+                    ]));
+                    $keptIds[] = $newItem->id;
+                }
+
+                // Delete items that were removed
+                PoItem::where('purchase_order_id', $lockedPo->id)
+                    ->whereNotIn('id', $keptIds)
+                    ->delete();
+
+                if ($this->document_file instanceof UploadedFile) {
+                    Document::storeUploaded($lockedPo, $this->document_file, DocumentType::PO, 'documents/po', Auth::user()?->id, $storedPaths);
+                }
+
+                AuditLog::log('updated', $lockedPo, $lockedPo->only(['po_number', 'vendor_id', 'type']), $oldValues);
+
+                return $lockedPo;
+            });
+        } catch (\Throwable $e) {
+            Document::cleanupStoredFiles($storedPaths);
+            throw $e;
+        }
+
+        $this->purchaseOrder = $updatedPo;
+        session()->flash('success', "Purchase Order {$updatedPo->po_number} berhasil diperbarui.");
+
+        return redirect()->route('purchase-orders.show', $updatedPo);
     }
 
     public function render(): View

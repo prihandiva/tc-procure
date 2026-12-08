@@ -191,15 +191,17 @@ class Index extends Component
                 'is_active' => ['boolean'],
             ]);
 
-            $oldValues = $vendor->only(['name', 'contact', 'address', 'is_active']);
-            $vendor->update([
-                'name' => trim($this->name),
-                'contact' => $this->contact ? trim($this->contact) : null,
-                'address' => $this->address ? trim($this->address) : null,
-                'is_active' => $this->is_active,
-            ]);
+            DB::transaction(function () use ($vendor): void {
+                $oldValues = $vendor->only(['name', 'contact', 'address', 'is_active']);
+                $vendor->update([
+                    'name' => trim($this->name),
+                    'contact' => $this->contact ? trim($this->contact) : null,
+                    'address' => $this->address ? trim($this->address) : null,
+                    'is_active' => $this->is_active,
+                ]);
 
-            AuditLog::log('updated', $vendor, $vendor->only(['name', 'contact', 'address', 'is_active']), $oldValues);
+                AuditLog::log('updated', $vendor, $vendor->only(['name', 'contact', 'address', 'is_active']), $oldValues);
+            });
             session()->flash('success', 'Data vendor berhasil diperbarui.');
             $this->showModal = false;
 
@@ -294,8 +296,11 @@ class Index extends Component
     {
         Gate::authorize('update', $vendor);
 
-        $vendor->update(['is_active' => ! $vendor->is_active]);
-        AuditLog::log('status_toggled', $vendor, ['is_active' => $vendor->is_active]);
+        DB::transaction(function () use ($vendor): void {
+            $vendor->update(['is_active' => ! $vendor->is_active]);
+            AuditLog::log('status_toggled', $vendor, ['is_active' => $vendor->is_active]);
+        });
+
         session()->flash('success', 'Status vendor diperbarui.');
     }
 
@@ -487,11 +492,14 @@ class Index extends Component
     {
         Gate::authorize('toggleActive', $user);
 
-        $oldActive = $user->is_active;
-        $user->update(['is_active' => ! $user->is_active]);
+        DB::transaction(function () use ($user): void {
+            $oldActive = $user->is_active;
+            $user->update(['is_active' => ! $user->is_active]);
 
-        AuditLog::log('status_toggled', $user, ['is_active' => $user->is_active], ['is_active' => $oldActive]);
-        session()->flash('success', "Status akun {$user->name} diperbarui menjadi ".($user->is_active ? 'Aktif' : 'Nonaktif').'.');
+            AuditLog::log('status_toggled', $user, ['is_active' => $user->is_active], ['is_active' => $oldActive]);
+        });
+
+        session()->flash('success', "Status akun {$user->name} diperbarui menjadi ".($user->fresh()?->is_active ? 'Aktif' : 'Nonaktif').'.');
     }
 
     public function render(): View
@@ -521,7 +529,7 @@ class Index extends Component
             ->when($this->status !== 'all', function ($query) {
                 $query->where('is_active', $this->status === 'active');
             })
-            ->withCount(['purchaseOrders', 'deliveries', 'invoices'])
+            ->withCount(['purchaseOrders'])
             ->latest()
             ->paginate(10, ['*'], 'vendorsPage');
 

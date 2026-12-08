@@ -27,7 +27,7 @@
                 <tr>
                     <td class="text-center">{{ $idx + 1 }}</td>
                     <td class="text-bold">{{ $pst->document_number }}</td>
-                    <td class="text-center">{{ $pst->posting_date->format('d/m/Y') }}</td>
+                    <td class="text-center">{{ $pst->posting_date?->format('d/m/Y') ?? '-' }}</td>
                     <td class="text-right text-bold">{{ number_format($paid, 0, ',', '.') }}</td>
                     <td>{{ $prNumbers ?: '-' }}</td>
                     <td>{{ $invNumbers ?: '-' }}</td>

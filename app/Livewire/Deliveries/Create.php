@@ -14,6 +14,7 @@ use App\Models\PurchaseOrder;
 use App\Services\TransactionEmailService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -141,6 +142,7 @@ class Create extends Component
             'notes' => 'nullable|string|max:1000',
             'document_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
             'items' => 'required|array|min:1',
+            'items.*.po_item_id' => 'required|integer',
             'items.*.qty_sent' => 'required|numeric|min:0',
             'items.*.training_name' => 'nullable|string|max:255',
             'items.*.needed_date' => 'nullable|date',
@@ -188,82 +190,78 @@ class Create extends Component
             ]);
         }
 
-        $delivery = DB::transaction(function () use ($sentItems) {
-            // Lock PO and PO items to prevent race conditions (section 8)
-            $po = PurchaseOrder::where('id', $this->purchase_order_id)->lockForUpdate()->firstOrFail();
-            Gate::authorize('view', $po);
+        $storedPaths = [];
 
-            if ($po->status !== PoStatus::ACTIVE) {
-                throw ValidationException::withMessages([
-                    'purchase_order_id' => 'Hanya Purchase Order berstatus Aktif yang dapat menerima pengiriman (DO).',
-                ]);
-            }
+        try {
+            $delivery = DB::transaction(function () use ($sentItems, &$storedPaths) {
+                // Lock PO and PO items to prevent race conditions (section 8)
+                $po = PurchaseOrder::where('id', $this->purchase_order_id)->lockForUpdate()->firstOrFail();
+                Gate::authorize('view', $po);
 
-            // Validate against current remaining quantities with lock
-            foreach ($sentItems as $itemData) {
-                $poItem = PoItem::where('id', $itemData['po_item_id'])
-                    ->where('purchase_order_id', $po->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                $remaining = $poItem->qty_remaining;
-                $qtySent = (float) ($itemData['qty_sent'] ?? 0);
-
-                if ($qtySent > $remaining) {
+                if ($po->status !== PoStatus::ACTIVE) {
                     throw ValidationException::withMessages([
-                        'items' => "Kuantitas kirim untuk {$poItem->item_name} ({$qtySent} {$poItem->unit}) melebihi sisa PO ({$remaining} {$poItem->unit}).",
+                        'purchase_order_id' => 'Hanya Purchase Order berstatus Aktif yang dapat menerima pengiriman (DO).',
                     ]);
                 }
-            }
 
-            $delivery = Delivery::create([
-                'code' => trim($this->code),
-                'purchase_order_id' => $po->id,
-                'vendor_id' => $po->vendor_id,
-                'delivery_date' => $this->delivery_date,
-                'vendor_do_number' => $this->vendor_do_number ? trim($this->vendor_do_number) : null,
-                'status' => DeliveryStatus::SUBMITTED,
-                'submitted_by' => Auth::id(),
-                'notes' => $this->notes ?: null,
-            ]);
+                // Validate against current remaining quantities with lock
+                foreach ($sentItems as $itemData) {
+                    $poItem = PoItem::where('id', $itemData['po_item_id'])
+                        ->where('purchase_order_id', $po->id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
 
-            foreach ($sentItems as $itemData) {
-                DeliveryItem::create([
-                    'delivery_id' => $delivery->id,
-                    'po_item_id' => $itemData['po_item_id'],
-                    'qty_sent' => (float) ($itemData['qty_sent'] ?? 0),
-                    'qty_received' => null, // null until SPV confirmation
-                    'training_name' => $itemData['training_name'] ?: null,
-                    'needed_date' => $itemData['needed_date'] ?: null,
-                    'variant_note' => $itemData['variant_note'] ?: null,
-                    'is_invoiced' => false,
+                    $remaining = $poItem->qty_remaining;
+                    $qtySent = (float) ($itemData['qty_sent'] ?? 0);
+
+                    if ($qtySent > $remaining) {
+                        throw ValidationException::withMessages([
+                            'items' => "Kuantitas kirim untuk {$poItem->item_name} ({$qtySent} {$poItem->unit}) melebihi sisa PO ({$remaining} {$poItem->unit}).",
+                        ]);
+                    }
+                }
+
+                $delivery = Delivery::create([
+                    'code' => trim($this->code),
+                    'purchase_order_id' => $po->id,
+                    'vendor_id' => $po->vendor_id,
+                    'delivery_date' => $this->delivery_date,
+                    'vendor_do_number' => $this->vendor_do_number ? trim($this->vendor_do_number) : null,
+                    'status' => DeliveryStatus::SUBMITTED,
+                    'submitted_by' => Auth::id(),
+                    'notes' => $this->notes ?: null,
                 ]);
-            }
 
-            if ($this->document_file) {
-                $path = $this->document_file->store('documents/deliveries', 'local');
+                foreach ($sentItems as $itemData) {
+                    DeliveryItem::create([
+                        'delivery_id' => $delivery->id,
+                        'po_item_id' => $itemData['po_item_id'],
+                        'qty_sent' => (float) ($itemData['qty_sent'] ?? 0),
+                        'qty_received' => null, // null until SPV confirmation
+                        'training_name' => $itemData['training_name'] ?: null,
+                        'needed_date' => $itemData['needed_date'] ?: null,
+                        'variant_note' => $itemData['variant_note'] ?: null,
+                        'is_invoiced' => false,
+                    ]);
+                }
 
-                Document::create([
-                    'documentable_type' => Delivery::class,
-                    'documentable_id' => $delivery->id,
-                    'type' => DocumentType::DELIVERY_ORDER,
-                    'path' => $path,
-                    'original_name' => $this->document_file->getClientOriginalName(),
-                    'mime' => $this->document_file->getMimeType(),
-                    'size' => $this->document_file->getSize(),
-                    'uploaded_by' => Auth::id(),
+                if ($this->document_file instanceof UploadedFile) {
+                    Document::storeUploaded($delivery, $this->document_file, DocumentType::DELIVERY_ORDER, 'documents/deliveries', Auth::user()?->id, $storedPaths);
+                }
+
+                AuditLog::log('created', $delivery, [
+                    'code' => $delivery->code,
+                    'po_id' => $po->id,
+                    'vendor_do_number' => $delivery->vendor_do_number,
+                    'total_qty_sent' => $delivery->total_qty_sent,
                 ]);
-            }
 
-            AuditLog::log('created', $delivery, [
-                'code' => $delivery->code,
-                'po_id' => $po->id,
-                'vendor_do_number' => $delivery->vendor_do_number,
-                'total_qty_sent' => $delivery->total_qty_sent,
-            ]);
-
-            return $delivery;
-        });
+                return $delivery;
+            });
+        } catch (\Throwable $e) {
+            Document::cleanupStoredFiles($storedPaths);
+            throw $e;
+        }
 
         app(TransactionEmailService::class)->notifyDeliveryCreated($delivery, Auth::user());
 

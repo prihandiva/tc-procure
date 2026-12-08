@@ -34,7 +34,7 @@
                     <td class="text-center">{{ $idx + 1 }}</td>
                     <td class="text-bold">{{ $po->po_number }}</td>
                     <td>{{ $po->vendor?->name ?? '-' }}</td>
-                    <td class="text-center">{{ $po->po_date->format('d/m/Y') }}</td>
+                    <td class="text-center">{{ $po->po_date?->format('d/m/Y') ?? '-' }}</td>
                     <td class="text-center">{{ $po->type->label() }}</td>
                     <td class="text-right text-bold">{{ number_format($plafon, 0, ',', '.') }}</td>
                     <td class="text-right">{{ number_format($delivered, 0, ',', '.') }}</td>

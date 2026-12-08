@@ -26,6 +26,20 @@
         </div>
     </div>
 
+    @if ($errors->any() || $dateRangeInvalid)
+        <div class="flex items-start gap-3 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300 shadow-2xs">
+            <flux:icon icon="exclamation-triangle" class="size-5 shrink-0 text-rose-600 mt-0.5" />
+            <div class="space-y-1">
+                @if ($dateRangeInvalid)
+                    <p class="font-semibold">Rentang tanggal tidak valid: Tanggal "Sampai" harus sama atau lebih besar dari tanggal "Dari".</p>
+                @endif
+                @foreach ($errors->all() as $error)
+                    <p class="font-semibold">{{ $error }}</p>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     <!-- Top KPI Highlights -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-1">
@@ -220,7 +234,7 @@
             <!-- Direct Download Buttons from current filters -->
             <div class="flex items-center gap-2">
                 <!-- Excel Download Form -->
-                <form action="{{ route('reports.export') }}" method="POST" target="_blank" class="inline">
+                <form action="{{ route('reports.export') }}" method="POST" class="inline">
                     @csrf
                     <input type="hidden" name="format" value="excel">
                     <input type="hidden" name="report_type" value="{{ $reportType }}">
@@ -230,7 +244,8 @@
                     <input type="hidden" name="status" value="{{ $status }}">
                     <button
                         type="submit"
-                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
+                        @disabled($dateRangeInvalid)
+                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
                         title="Unduh file Excel (.xlsx)"
                     >
                         <flux:icon icon="table-cells" class="size-4" />
@@ -239,7 +254,7 @@
                 </form>
 
                 <!-- PDF Download Form -->
-                <form action="{{ route('reports.export') }}" method="POST" target="_blank" class="inline">
+                <form action="{{ route('reports.export') }}" method="POST" class="inline">
                     @csrf
                     <input type="hidden" name="format" value="pdf">
                     <input type="hidden" name="inline" value="0">
@@ -250,7 +265,8 @@
                     <input type="hidden" name="status" value="{{ $status }}">
                     <button
                         type="submit"
-                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
+                        @disabled($dateRangeInvalid)
+                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
                         title="Unduh file PDF (.pdf)"
                     >
                         <flux:icon icon="document-text" class="size-4" />
@@ -297,7 +313,7 @@
                                     <a href="{{ route('purchase-orders.show', $po) }}" wire:navigate class="hover:underline">{{ $po->po_number }}</a>
                                 </td>
                                 <td class="px-5 py-3 font-semibold text-slate-800 dark:text-zinc-200">{{ $po->vendor?->name ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center text-slate-500">{{ $po->po_date->format('d/m/Y') }}</td>
+                                <td class="px-5 py-3 text-center text-slate-500">{{ $po->po_date?->format('d/m/Y') ?? '-' }}</td>
                                 <td class="px-5 py-3 text-right font-black text-slate-900 dark:text-white">Rp {{ number_format($po->total_amount, 0, ',', '.') }}</td>
                                 <td class="px-5 py-3 text-right text-emerald-600 font-bold">Rp {{ number_format($po->total_amount_delivered, 0, ',', '.') }}</td>
                                 <td class="px-5 py-3 text-right text-amber-600 font-bold">Rp {{ number_format($po->total_amount_remaining, 0, ',', '.') }}</td>
@@ -340,7 +356,7 @@
                                 <td class="px-5 py-3 font-mono text-slate-600 dark:text-zinc-400">{{ $dlv->vendor_do_number ?? '-' }}</td>
                                 <td class="px-5 py-3 text-slate-600 dark:text-zinc-400">{{ $dlv->purchaseOrder?->po_number ?? '-' }}</td>
                                 <td class="px-5 py-3 font-semibold text-slate-800 dark:text-zinc-200">{{ $dlv->vendor?->name ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center text-slate-500">{{ $dlv->delivery_date->format('d/m/Y') }}</td>
+                                <td class="px-5 py-3 text-center text-slate-500">{{ $dlv->delivery_date?->format('d/m/Y') ?? '-' }}</td>
                                 <td class="px-5 py-3 text-right font-medium text-slate-700 dark:text-zinc-300">{{ number_format($dlv->total_qty_sent, 2, ',', '.') }}</td>
                                 <td class="px-5 py-3 text-right font-black text-emerald-600">{{ number_format($dlv->total_qty_received, 2, ',', '.') }}</td>
                                 <td class="px-5 py-3 text-center">
@@ -385,7 +401,7 @@
                                 </td>
                                 <td class="px-5 py-3 text-slate-600 dark:text-zinc-400">{{ $inv->purchaseOrder?->po_number ?? '-' }}</td>
                                 <td class="px-5 py-3 font-semibold text-slate-800 dark:text-zinc-200">{{ $inv->vendor?->name ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center text-slate-500">{{ $inv->invoice_date->format('d/m/Y') }}</td>
+                                <td class="px-5 py-3 text-center text-slate-500">{{ $inv->invoice_date?->format('d/m/Y') ?? '-' }}</td>
                                 <td class="px-5 py-3 text-center text-slate-500">
                                     {{ $inv->due_date?->format('d/m/Y') ?? '-' }}
                                     @if ($inv->isOverdue())
@@ -430,7 +446,7 @@
                                 <td class="px-5 py-3 font-bold text-indigo-600 dark:text-indigo-400">
                                     <a href="{{ route('postings.show', $pst) }}" wire:navigate class="hover:underline">{{ $pst->document_number }}</a>
                                 </td>
-                                <td class="px-5 py-3 text-center text-slate-500">{{ $pst->posting_date->format('d/m/Y') }}</td>
+                                <td class="px-5 py-3 text-center text-slate-500">{{ $pst->posting_date?->format('d/m/Y') ?? '-' }}</td>
                                 <td class="px-5 py-3 text-right font-black text-emerald-600">Rp {{ number_format($pst->total_paid, 0, ',', '.') }}</td>
                                 <td class="px-5 py-3 text-slate-700 dark:text-zinc-300">{{ $pst->paymentRequests->pluck('number')->implode(', ') ?: '-' }}</td>
                                 <td class="px-5 py-3 text-slate-500 italic">{{ $pst->notes ?? '-' }}</td>

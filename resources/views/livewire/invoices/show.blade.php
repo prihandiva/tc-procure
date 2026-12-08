@@ -41,11 +41,17 @@
                     @endif
                 </div>
                 <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-2">
-                    <span>PO Acuan: <a href="{{ route('purchase-orders.show', $invoice->purchaseOrder) }}" wire:navigate class="font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">{{ $invoice->purchaseOrder->po_number }}</a></span>
+                    <span>PO Acuan:
+                        @if ($invoice->purchaseOrder)
+                            <a href="{{ route('purchase-orders.show', $invoice->purchaseOrder) }}" wire:navigate class="font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">{{ $invoice->purchaseOrder->po_number }}</a>
+                        @else
+                            <span class="font-semibold text-slate-600">-</span>
+                        @endif
+                    </span>
                     <span class="text-slate-300 dark:text-zinc-700">&bull;</span>
-                    <span>Vendor: <strong class="text-slate-800 dark:text-zinc-200">{{ $invoice->vendor->name }}</strong></span>
+                    <span>Vendor: <strong class="text-slate-800 dark:text-zinc-200">{{ $invoice->vendor?->name ?? '-' }}</strong></span>
                     <span class="text-slate-300 dark:text-zinc-700">&bull;</span>
-                    <span>Tgl Invoice: <strong class="text-slate-800 dark:text-zinc-200">{{ $invoice->invoice_date->translatedFormat('d F Y') }}</strong></span>
+                    <span>Tgl Invoice: <strong class="text-slate-800 dark:text-zinc-200">{{ $invoice->invoice_date?->translatedFormat('d F Y') ?? '-' }}</strong></span>
                     @if ($invoice->due_date)
                         <span class="text-slate-300 dark:text-zinc-700">&bull;</span>
                         <span>Jatuh Tempo: <strong class="text-slate-800 dark:text-zinc-200">{{ $invoice->due_date->translatedFormat('d F Y') }}</strong></span>
@@ -246,6 +252,11 @@
         </div>
 
         <!-- Tombol Aksi Persetujuan / Penolakan SPV -->
+        @error('status')
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-300">
+                {{ $message }}
+            </div>
+        @enderror
         @if ($canVerify)
             <div class="pt-4 border-t border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 w-full">
                 <button type="button" wire:click="$set('showRejectModal', true)" class="w-full sm:w-auto justify-center px-4 py-2.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/60 rounded-xl transition cursor-pointer">
@@ -293,34 +304,41 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
-                            @foreach ($invoice->invoiceLines as $line)
+                            @forelse ($invoice->invoiceLines as $line)
                                 @php
                                     $dItem = $line->deliveryItem;
-                                    $deliv = $dItem->delivery;
+                                    $deliv = $dItem?->delivery;
+                                    $poItem = $dItem?->poItem;
                                 @endphp
                                 <tr class="hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                                     <td class="px-5 py-4">
-                                        <a href="{{ route('deliveries.show', $deliv) }}" wire:navigate class="font-mono text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">
-                                            {{ $deliv->code }}
-                                        </a>
-                                        <div class="text-[10px] text-slate-400 mt-0.5">{{ $deliv->delivery_date->format('d/m/Y') }}</div>
+                                        @if ($deliv)
+                                            <a href="{{ route('deliveries.show', $deliv) }}" wire:navigate class="font-mono text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">
+                                                {{ $deliv->code }}
+                                            </a>
+                                            <div class="text-[10px] text-slate-400 mt-0.5">{{ $deliv->delivery_date?->format('d/m/Y') ?? '-' }}</div>
+                                        @else
+                                            <span class="font-mono text-xs text-slate-400">-</span>
+                                        @endif
                                     </td>
                                     <td class="px-5 py-4 font-bold text-slate-900 dark:text-white">
-                                        {{ $dItem->poItem->item_name }}
-                                        @if ($dItem->training_name)
+                                        {{ $poItem?->item_name ?? '-' }}
+                                        @if ($dItem?->training_name)
                                             <div class="text-[11px] text-slate-400 font-normal mt-0.5">🎯 {{ $dItem->training_name }}</div>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-4 text-center font-mono text-xs {{ $dItem->qty_received !== null ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }} font-bold">
-                                        @if ($dItem->qty_received !== null)
-                                            {{ number_format($dItem->qty_received, 0, ',', '.') }} {{ $dItem->poItem->unit }}
-                                        @else
-                                            {{ number_format($dItem->qty_sent, 0, ',', '.') }} {{ $dItem->poItem->unit }}
+                                    <td class="px-3 py-4 text-center font-mono text-xs {{ $dItem?->qty_received !== null ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }} font-bold">
+                                        @if ($dItem && $dItem->qty_received !== null)
+                                            {{ number_format($dItem->qty_received, 0, ',', '.') }} {{ $poItem?->unit ?? '' }}
+                                        @elseif ($dItem)
+                                            {{ number_format($dItem->qty_sent, 0, ',', '.') }} {{ $poItem?->unit ?? '' }}
                                             <span class="block text-[10px] font-normal text-amber-600 dark:text-amber-400">(DO blm dikonfirmasi)</span>
+                                        @else
+                                            -
                                         @endif
                                     </td>
                                     <td class="px-3 py-4 text-center font-mono text-xs font-bold text-slate-900 dark:text-white">
-                                        {{ number_format($line->qty, 0, ',', '.') }} {{ $dItem->poItem->unit }}
+                                        {{ number_format($line->qty, 0, ',', '.') }} {{ $poItem?->unit ?? '' }}
                                     </td>
                                     <td class="px-4 py-4 text-right text-xs text-slate-600 dark:text-zinc-400">
                                         Rp {{ number_format($line->unit_price, 0, ',', '.') }}
@@ -329,7 +347,13 @@
                                         Rp {{ number_format($line->amount, 0, ',', '.') }}
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="px-5 py-8 text-center text-xs text-slate-400">
+                                        Belum ada rincian pengiriman pada tagihan ini.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                         <tfoot class="bg-slate-50/80 dark:bg-zinc-800/60 font-bold text-xs">
                             <tr>

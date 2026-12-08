@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -78,5 +81,47 @@ class Document extends Model
     {
         return str_starts_with($this->mime ?? '', 'image/')
             || in_array(strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp', 'gif']);
+    }
+
+    /**
+     * Store a private uploaded file and record its Document metadata.
+     *
+     * @param  array<int, string>  $storedPaths
+     */
+    public static function storeUploaded(
+        Model $documentable,
+        UploadedFile $file,
+        DocumentType $type,
+        string $directory,
+        ?int $uploadedBy = null,
+        array &$storedPaths = [],
+    ): self {
+        $path = (string) $file->store($directory, 'local');
+        if ($path !== '') {
+            $storedPaths[] = $path;
+        }
+
+        return self::create([
+            'documentable_type' => $documentable->getMorphClass(),
+            'documentable_id' => $documentable->getKey(),
+            'type' => $type,
+            'path' => $path,
+            'original_name' => $file->getClientOriginalName(),
+            'mime' => $file->getMimeType() ?: 'application/octet-stream',
+            'size' => (int) ($file->getSize() ?: 0),
+            'uploaded_by' => $uploadedBy ?? Auth::user()?->id,
+        ]);
+    }
+
+    /**
+     * Delete any stored private file paths from local storage after a rolled-back transaction.
+     *
+     * @param  array<int, string>  $paths
+     */
+    public static function cleanupStoredFiles(array $paths): void
+    {
+        if ($paths !== []) {
+            Storage::disk('local')->delete($paths);
+        }
     }
 }

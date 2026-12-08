@@ -65,7 +65,7 @@
                                     <div class="min-w-0">
                                         <div class="font-mono font-bold text-slate-900 dark:text-white truncate">DO {{ $deliv->code }}</div>
                                         <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                                            PO {{ $deliv->purchaseOrder->po_number ?? '-' }} &bull; {{ $isVendor ? $deliv->delivery_date->format('d M Y') : $deliv->vendor->name }}
+                                            PO {{ $deliv->purchaseOrder?->po_number ?? '-' }} &bull; {{ $isVendor ? ($deliv->delivery_date?->format('d M Y') ?? '-') : ($deliv->vendor?->name ?? '-') }}
                                         </div>
                                     </div>
                                     <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400 shrink-0">
@@ -98,7 +98,7 @@
                                             @endif
                                         </div>
                                         <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                                            Rp {{ number_format($inv->total_amount, 0, ',', '.') }} &bull; {{ $isVendor ? ($inv->purchaseOrder->po_number ?? '-') : $inv->vendor->name }}
+                                            Rp {{ number_format($inv->total_amount, 0, ',', '.') }} &bull; {{ $isVendor ? ($inv->purchaseOrder?->po_number ?? '-') : ($inv->vendor?->name ?? '-') }}
                                         </div>
                                     </div>
                                     <span class="text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
@@ -150,7 +150,7 @@
                                     <div class="min-w-0">
                                         <div class="font-mono font-bold text-slate-900 dark:text-white truncate">{{ $inv->invoice_number }}</div>
                                         <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                                            {{ $inv->vendor->name }} &bull; Sisa: Rp {{ number_format($inv->remaining_amount, 0, ',', '.') }}
+                                            {{ $inv->vendor?->name ?? '-' }} &bull; Sisa: Rp {{ number_format($inv->remaining_amount, 0, ',', '.') }}
                                         </div>
                                     </div>
                                     <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">Bayar &rarr;</span>
@@ -175,7 +175,7 @@
                                     <div class="min-w-0">
                                         <div class="font-mono font-bold text-slate-900 dark:text-white truncate">PO {{ $po->po_number }}</div>
                                         <div class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                                            Sisa: {{ number_format($po->total_qty_remaining, 0, ',', '.') }} {{ $isVendor ? '' : '• ' . $po->vendor->name }}
+                                            Sisa: {{ number_format($po->total_qty_remaining, 0, ',', '.') }} {{ $isVendor ? '' : '• ' . ($po->vendor?->name ?? '-') }}
                                         </div>
                                     </div>
                                     <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">

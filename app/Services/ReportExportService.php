@@ -31,8 +31,8 @@ class ReportExportService
      */
     public function queryData(string $reportType, array $filters, User $user): Collection
     {
-        $dateFrom = ! empty($filters['date_from']) && is_string($filters['date_from']) ? Carbon::parse($filters['date_from'])->startOfDay() : null;
-        $dateTo = ! empty($filters['date_to']) && is_string($filters['date_to']) ? Carbon::parse($filters['date_to'])->endOfDay() : null;
+        $dateFrom = $this->parseDate(is_string($filters['date_from'] ?? null) ? $filters['date_from'] : null);
+        $dateTo = $this->parseDate(is_string($filters['date_to'] ?? null) ? $filters['date_to'] : null, true);
         $vendorId = ! empty($filters['vendor_id']) && $filters['vendor_id'] !== 'all' && is_numeric($filters['vendor_id']) ? (int) $filters['vendor_id'] : null;
         $status = ! empty($filters['status']) && $filters['status'] !== 'all' && is_string($filters['status']) ? $filters['status'] : null;
 
@@ -528,15 +528,15 @@ class ReportExportService
     {
         $parts = [];
 
-        $dateFrom = ! empty($filters['date_from']) && is_string($filters['date_from']) ? $filters['date_from'] : null;
-        $dateTo = ! empty($filters['date_to']) && is_string($filters['date_to']) ? $filters['date_to'] : null;
+        $dateFrom = $this->parseDate(is_string($filters['date_from'] ?? null) ? $filters['date_from'] : null);
+        $dateTo = $this->parseDate(is_string($filters['date_to'] ?? null) ? $filters['date_to'] : null, true);
 
         if ($dateFrom && $dateTo) {
-            $parts[] = 'Periode: '.Carbon::parse($dateFrom)->format('d/m/Y').' s/d '.Carbon::parse($dateTo)->format('d/m/Y');
+            $parts[] = 'Periode: '.$dateFrom->format('d/m/Y').' s/d '.$dateTo->format('d/m/Y');
         } elseif ($dateFrom) {
-            $parts[] = 'Mulai: '.Carbon::parse($dateFrom)->format('d/m/Y');
+            $parts[] = 'Mulai: '.$dateFrom->format('d/m/Y');
         } elseif ($dateTo) {
-            $parts[] = 'Sampai: '.Carbon::parse($dateTo)->format('d/m/Y');
+            $parts[] = 'Sampai: '.$dateTo->format('d/m/Y');
         } else {
             $parts[] = 'Semua Periode (Tanpa Filter Tanggal)';
         }
@@ -557,5 +557,21 @@ class ReportExportService
         }
 
         return implode(' • ', $parts);
+    }
+
+    private function parseDate(?string $value, bool $endOfDay = false): ?Carbon
+    {
+        $trimmed = trim((string) $value);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        try {
+            $date = Carbon::parse($trimmed);
+
+            return $endOfDay ? $date->endOfDay() : $date->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

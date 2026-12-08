@@ -17,6 +17,8 @@ class SendProcurementReminders extends Command
 
     public function handle(TransactionEmailService $emailService): int
     {
+        $overdueCutoff = now()->subDays(Invoice::PAYMENT_TERMS_DAYS)->toDateString();
+
         $overdueInvoices = Invoice::withoutGlobalScopes()
             ->with('vendor')
             ->whereIn('status', [
@@ -24,6 +26,7 @@ class SendProcurementReminders extends Command
                 InvoiceStatus::APPROVED->value,
                 InvoiceStatus::IN_PAYMENT->value,
             ])
+            ->whereDate('invoice_date', '<', $overdueCutoff)
             ->get()
             ->filter(fn (Invoice $invoice) => $invoice->isOverdue())
             ->values();

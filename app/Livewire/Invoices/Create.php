@@ -5,6 +5,7 @@ namespace App\Livewire\Invoices;
 use App\Enums\DeliveryStatus;
 use App\Enums\DocumentType;
 use App\Enums\InvoiceStatus;
+use App\Enums\PoStatus;
 use App\Models\AuditLog;
 use App\Models\DeliveryItem;
 use App\Models\Document;
@@ -14,6 +15,7 @@ use App\Models\PurchaseOrder;
 use App\Services\TransactionEmailService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -168,90 +170,105 @@ class Create extends Component
         $this->invoice_number = trim($this->invoice_number);
         $this->validate();
 
-        $invoice = DB::transaction(function () {
-            $po = PurchaseOrder::where('id', $this->purchase_order_id)->lockForUpdate()->firstOrFail();
-            Gate::authorize('view', $po);
+        $storedPaths = [];
 
-            // Lock selected delivery items and verify none is already invoiced (Anti Double-Billing)
-            $deliveryItems = DeliveryItem::with(['delivery', 'poItem'])
-                ->whereIn('id', $this->selected_item_ids)
-                ->lockForUpdate()
-                ->get();
+        try {
+            $invoice = DB::transaction(function () use (&$storedPaths) {
+                $po = PurchaseOrder::where('id', $this->purchase_order_id)->lockForUpdate()->firstOrFail();
+                Gate::authorize('view', $po);
 
-            foreach ($deliveryItems as $dItem) {
-                if ((int) $dItem->delivery->purchase_order_id !== (int) $po->id) {
+                if ($po->status === PoStatus::CANCELLED) {
                     throw ValidationException::withMessages([
-                        'selected_item_ids' => "Baris pengiriman {$dItem->poItem->item_name} tidak berasal dari PO {$po->po_number}.",
+                        'purchase_order_id' => "PO {$po->po_number} berstatus Dibatalkan sehingga tidak dapat dibuatkan tagihan.",
                     ]);
                 }
-                if ($dItem->is_invoiced) {
+
+                $selectedIds = array_values(array_unique(array_map('intval', $this->selected_item_ids)));
+
+                // Lock selected delivery items and verify none is already invoiced (Anti Double-Billing)
+                $deliveryItems = DeliveryItem::with(['delivery', 'poItem'])
+                    ->whereIn('id', $selectedIds)
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($deliveryItems->isEmpty() || $deliveryItems->count() !== count($selectedIds)) {
                     throw ValidationException::withMessages([
-                        'selected_item_ids' => "Baris pengiriman {$dItem->poItem->item_name} pada DO {$dItem->delivery->code} sudah masuk ke dalam invoice aktif lain.",
+                        'selected_item_ids' => 'Sebagian baris pengiriman yang dipilih tidak lagi tersedia. Silakan muat ulang pilihan.',
                     ]);
                 }
-                if ($dItem->delivery->status === DeliveryStatus::REJECTED) {
-                    throw ValidationException::withMessages([
-                        'selected_item_ids' => "Pengiriman {$dItem->delivery->code} berstatus Ditolak sehingga tidak dapat ditagihkan.",
-                    ]);
+
+                foreach ($deliveryItems as $dItem) {
+                    if (! $dItem->delivery || ! $dItem->poItem) {
+                        throw ValidationException::withMessages([
+                            'selected_item_ids' => 'Data surat jalan atau item PO untuk baris pengiriman tidak ditemukan.',
+                        ]);
+                    }
+                    if ((int) $dItem->delivery->purchase_order_id !== (int) $po->id) {
+                        throw ValidationException::withMessages([
+                            'selected_item_ids' => "Baris pengiriman {$dItem->poItem->item_name} tidak berasal dari PO {$po->po_number}.",
+                        ]);
+                    }
+                    if ($dItem->is_invoiced) {
+                        throw ValidationException::withMessages([
+                            'selected_item_ids' => "Baris pengiriman {$dItem->poItem->item_name} pada DO {$dItem->delivery->code} sudah masuk ke dalam invoice aktif lain.",
+                        ]);
+                    }
+                    if ($dItem->delivery->status === DeliveryStatus::REJECTED) {
+                        throw ValidationException::withMessages([
+                            'selected_item_ids' => "Pengiriman {$dItem->delivery->code} berstatus Ditolak sehingga tidak dapat ditagihkan.",
+                        ]);
+                    }
                 }
-            }
 
-            // Create Invoice
-            $invoice = Invoice::create([
-                'invoice_number' => trim($this->invoice_number),
-                'vendor_id' => $po->vendor_id,
-                'purchase_order_id' => $po->id,
-                'invoice_date' => $this->invoice_date,
-                'total_amount' => 0, // updated after lines created
-                'paid_amount' => 0,
-                'status' => InvoiceStatus::SUBMITTED,
-            ]);
-
-            $totalAmount = 0;
-
-            foreach ($deliveryItems as $dItem) {
-                $qty = (float) ($dItem->qty_received ?? $dItem->qty_sent);
-                $price = (int) ($dItem->poItem->unit_price ?? 0);
-                $lineAmount = (int) round($qty * $price);
-                $totalAmount += $lineAmount;
-
-                InvoiceLine::create([
-                    'invoice_id' => $invoice->id,
-                    'delivery_item_id' => $dItem->id,
-                    'qty' => $qty,
-                    'unit_price' => $price,
-                    'amount' => $lineAmount,
+                // Create Invoice
+                $invoice = Invoice::create([
+                    'invoice_number' => $this->invoice_number,
+                    'vendor_id' => $po->vendor_id,
+                    'purchase_order_id' => $po->id,
+                    'invoice_date' => $this->invoice_date,
+                    'total_amount' => 0, // updated after lines created
+                    'paid_amount' => 0,
+                    'status' => InvoiceStatus::SUBMITTED,
                 ]);
 
-                // Mark delivery item as invoiced
-                $dItem->update(['is_invoiced' => true]);
-            }
+                $totalAmount = 0;
 
-            $invoice->update(['total_amount' => $totalAmount]);
+                foreach ($deliveryItems as $dItem) {
+                    $qty = (float) ($dItem->qty_received ?? $dItem->qty_sent);
+                    $price = (int) ($dItem->poItem->unit_price ?? 0);
+                    $lineAmount = (int) round($qty * $price);
+                    $totalAmount += $lineAmount;
 
-            if ($this->document_file) {
-                $path = $this->document_file->store('documents/invoices', 'local');
+                    InvoiceLine::create([
+                        'invoice_id' => $invoice->id,
+                        'delivery_item_id' => $dItem->id,
+                        'qty' => $qty,
+                        'unit_price' => $price,
+                        'amount' => $lineAmount,
+                    ]);
 
-                Document::create([
-                    'documentable_type' => Invoice::class,
-                    'documentable_id' => $invoice->id,
-                    'type' => DocumentType::INVOICE,
-                    'path' => $path,
-                    'original_name' => $this->document_file->getClientOriginalName(),
-                    'mime' => $this->document_file->getMimeType(),
-                    'size' => $this->document_file->getSize(),
-                    'uploaded_by' => Auth::id(),
+                    // Mark delivery item as invoiced
+                    $dItem->update(['is_invoiced' => true]);
+                }
+
+                $invoice->update(['total_amount' => $totalAmount]);
+
+                if ($this->document_file instanceof UploadedFile) {
+                    Document::storeUploaded($invoice, $this->document_file, DocumentType::INVOICE, 'documents/invoices', Auth::user()?->id, $storedPaths);
+                }
+
+                AuditLog::log('created', $invoice, [
+                    'invoice_number' => $invoice->invoice_number,
+                    'total_amount' => $invoice->total_amount,
+                    'lines_count' => $deliveryItems->count(),
                 ]);
-            }
 
-            AuditLog::log('created', $invoice, [
-                'invoice_number' => $invoice->invoice_number,
-                'total_amount' => $invoice->total_amount,
-                'lines_count' => $deliveryItems->count(),
-            ]);
-
-            return $invoice;
-        });
+                return $invoice;
+            });
+        } catch (\Throwable $e) {
+            Document::cleanupStoredFiles($storedPaths);
+            throw $e;
+        }
 
         app(TransactionEmailService::class)->notifyInvoiceCreated($invoice, Auth::user());
 

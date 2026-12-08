@@ -1,6 +1,5 @@
 @props([
     'documents' => [],
-    'title' => 'Berkas Dokumen Lampiran',
 ])
 
 <div x-data="{
@@ -23,13 +22,19 @@
         <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-700/60 space-y-3">
             @if ($isImg)
                 <!-- Image Document with Real Thumbnail Preview -->
-                <div class="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-700 bg-slate-900/5 dark:bg-zinc-950">
+                <div x-data="{ broken: false }" class="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-700 bg-slate-900/5 dark:bg-zinc-950">
                     <img
+                        x-show="!broken"
                         src="{{ $fileUrl }}"
                         alt="{{ $doc->original_name }}"
                         class="w-full h-40 sm:h-48 object-cover group-hover:scale-105 transition duration-300"
                         loading="lazy"
+                        x-on:error="broken = true"
                     >
+                    <div x-show="broken" x-cloak class="w-full h-40 sm:h-48 flex flex-col items-center justify-center gap-1.5 bg-slate-100 dark:bg-zinc-900 text-slate-400 dark:text-zinc-500 text-xs px-4 text-center">
+                        <flux:icon icon="photo" class="size-7 opacity-60" />
+                        <span class="font-semibold">Pratinjau gambar tidak tersedia</span>
+                    </div>
                     <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end justify-between p-3">
                         <span class="text-[11px] font-bold text-white truncate max-w-[200px] drop-shadow">
                             {{ $doc->original_name }}

@@ -109,7 +109,7 @@
                                 </span>
                             </div>
                             @if (! $isVendor)
-                                <div class="text-[11px] font-medium text-slate-600 dark:text-zinc-300 truncate">{{ $po->vendor->name }}</div>
+                                <div class="text-[11px] font-medium text-slate-600 dark:text-zinc-300 truncate">{{ $po->vendor?->name ?? '-' }}</div>
                             @endif
                             <div class="text-[11px] text-slate-400 truncate">
                                 DO: <span class="font-mono text-slate-600 dark:text-zinc-300">{{ $doSummary }}</span> ({{ $entry['items_count'] }} item)
@@ -215,15 +215,19 @@
                                 <div class="text-[11px] text-slate-400">{{ $inv->invoiceLines->count() }} baris pengiriman</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <a href="{{ route('purchase-orders.show', $inv->purchaseOrder) }}" wire:navigate class="hover:underline font-semibold text-slate-800 dark:text-zinc-200">
-                                    {{ $inv->purchaseOrder->po_number }}
-                                </a>
+                                @if ($inv->purchaseOrder)
+                                    <a href="{{ route('purchase-orders.show', $inv->purchaseOrder) }}" wire:navigate class="hover:underline font-semibold text-slate-800 dark:text-zinc-200">
+                                        {{ $inv->purchaseOrder->po_number }}
+                                    </a>
+                                @else
+                                    <span class="text-slate-400">-</span>
+                                @endif
                             </td>
                             @if (! $isVendor)
-                                <td class="px-6 py-4 font-semibold text-slate-800 dark:text-zinc-200">{{ $inv->vendor->name }}</td>
+                                <td class="px-6 py-4 font-semibold text-slate-800 dark:text-zinc-200">{{ $inv->vendor?->name ?? '-' }}</td>
                             @endif
                             <td class="px-6 py-4 text-xs whitespace-nowrap">
-                                <div class="font-medium text-slate-700 dark:text-zinc-300">{{ $inv->invoice_date->format('d M Y') }}</div>
+                                <div class="font-medium text-slate-700 dark:text-zinc-300">{{ $inv->invoice_date?->format('d M Y') ?? '-' }}</div>
                                 @if ($inv->isOverdue())
                                     <span class="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-200">
                                         ⚠️ Overdue ({{ $inv->days_overdue }} hari)

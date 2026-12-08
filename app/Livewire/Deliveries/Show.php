@@ -59,7 +59,7 @@ class Show extends Component
         ]);
 
         DB::transaction(function () {
-            $lockedDelivery = Delivery::where('id', $this->delivery->id)->lockForUpdate()->firstOrFail();
+            $lockedDelivery = Delivery::with('deliveryItems')->where('id', $this->delivery->id)->lockForUpdate()->firstOrFail();
 
             if (! $lockedDelivery->isSubmitted()) {
                 throw ValidationException::withMessages([
@@ -67,7 +67,7 @@ class Show extends Component
                 ]);
             }
 
-            foreach ($this->delivery->deliveryItems as $item) {
+            foreach ($lockedDelivery->deliveryItems as $item) {
                 $qtyReceived = (float) ($this->receivedQuantities[$item->id] ?? $item->qty_sent);
 
                 // Lock PO Item to check over-delivery if received exceeds remaining PO quota
@@ -118,8 +118,10 @@ class Show extends Component
             'reject_reason.min' => 'Alasan penolakan minimal 5 karakter.',
         ]);
 
-        DB::transaction(function () {
-            $lockedDelivery = Delivery::where('id', $this->delivery->id)->lockForUpdate()->firstOrFail();
+        $reason = trim($this->reject_reason);
+
+        DB::transaction(function () use ($reason) {
+            $lockedDelivery = Delivery::with('deliveryItems')->where('id', $this->delivery->id)->lockForUpdate()->firstOrFail();
 
             if (! $lockedDelivery->isSubmitted()) {
                 throw ValidationException::withMessages([
@@ -128,7 +130,7 @@ class Show extends Component
             }
 
             // In reject, qty_received is set to 0 (no PO deduction)
-            foreach ($this->delivery->deliveryItems as $item) {
+            foreach ($lockedDelivery->deliveryItems as $item) {
                 $item->update([
                     'qty_received' => 0,
                 ]);
@@ -136,14 +138,14 @@ class Show extends Component
 
             $lockedDelivery->update([
                 'status' => DeliveryStatus::REJECTED,
-                'reject_reason' => $this->reject_reason,
+                'reject_reason' => $reason,
                 'confirmed_by' => Auth::id(),
                 'confirmed_at' => now(),
             ]);
 
             AuditLog::log('rejected', $lockedDelivery, [
                 'code' => $lockedDelivery->code,
-                'reason' => $this->reject_reason,
+                'reason' => $reason,
             ]);
 
             session()->flash('success', "Pengiriman {$lockedDelivery->code} ditolak dengan alasan yang tercatat.");

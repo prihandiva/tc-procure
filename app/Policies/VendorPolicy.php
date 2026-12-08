@@ -33,6 +33,13 @@ class VendorPolicy
 
     public function delete(User $user, Vendor $vendor): bool
     {
-        return $user->isSuperAdmin();
+        if (! $user->isSuperAdmin()) {
+            return false;
+        }
+
+        // Protect transaction history from database-level cascade deletion
+        return ! $vendor->purchaseOrders()->withTrashed()->exists()
+            && ! $vendor->deliveries()->withTrashed()->exists()
+            && ! $vendor->invoices()->withTrashed()->exists();
     }
 }

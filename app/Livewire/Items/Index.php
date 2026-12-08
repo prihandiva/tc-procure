@@ -6,6 +6,7 @@ use App\Enums\ItemType;
 use App\Models\AuditLog;
 use App\Models\Item;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -92,35 +93,45 @@ class Index extends Component
 
     public function save(): void
     {
+        $this->name = trim($this->name);
+        $this->unit = trim($this->unit);
+        $normalizedPrice = $this->default_price;
+
         if ($this->editingItemId) {
             $item = Item::findOrFail($this->editingItemId);
             Gate::authorize('update', $item);
             $this->validate();
 
-            $oldValues = $item->only(['name', 'unit', 'type', 'default_price', 'is_active']);
-            $item->update([
-                'name' => $this->name,
-                'unit' => $this->unit,
-                'type' => ItemType::from($this->itemType),
-                'default_price' => $this->default_price ?: null,
-                'is_active' => $this->is_active,
-            ]);
+            DB::transaction(function () use ($item, $normalizedPrice): void {
+                $oldValues = $item->only(['name', 'unit', 'type', 'default_price', 'is_active']);
+                $item->update([
+                    'name' => $this->name,
+                    'unit' => $this->unit,
+                    'type' => ItemType::from($this->itemType),
+                    'default_price' => $normalizedPrice,
+                    'is_active' => $this->is_active,
+                ]);
 
-            AuditLog::log('updated', $item, $item->only(['name', 'unit', 'type', 'default_price', 'is_active']), $oldValues);
+                AuditLog::log('updated', $item, $item->only(['name', 'unit', 'type', 'default_price', 'is_active']), $oldValues);
+            });
+
             session()->flash('success', 'Master item berhasil diperbarui.');
         } else {
             Gate::authorize('create', Item::class);
             $this->validate();
 
-            $item = Item::create([
-                'name' => $this->name,
-                'unit' => $this->unit,
-                'type' => ItemType::from($this->itemType),
-                'default_price' => $this->default_price ?: null,
-                'is_active' => $this->is_active,
-            ]);
+            DB::transaction(function () use ($normalizedPrice): void {
+                $item = Item::create([
+                    'name' => $this->name,
+                    'unit' => $this->unit,
+                    'type' => ItemType::from($this->itemType),
+                    'default_price' => $normalizedPrice,
+                    'is_active' => $this->is_active,
+                ]);
 
-            AuditLog::log('created', $item, $item->only(['name', 'unit', 'type', 'default_price', 'is_active']));
+                AuditLog::log('created', $item, $item->only(['name', 'unit', 'type', 'default_price', 'is_active']));
+            });
+
             session()->flash('success', 'Master item baru berhasil ditambahkan.');
         }
 
@@ -131,8 +142,11 @@ class Index extends Component
     {
         Gate::authorize('update', $item);
 
-        $item->update(['is_active' => ! $item->is_active]);
-        AuditLog::log('status_toggled', $item, ['is_active' => $item->is_active]);
+        DB::transaction(function () use ($item): void {
+            $item->update(['is_active' => ! $item->is_active]);
+            AuditLog::log('status_toggled', $item, ['is_active' => $item->is_active]);
+        });
+
         session()->flash('success', 'Status master item diperbarui.');
     }
 

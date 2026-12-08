@@ -34,7 +34,7 @@
                     <td>{{ $dlv->vendor_do_number ?? '-' }}</td>
                     <td>{{ $dlv->purchaseOrder?->po_number ?? '-' }}</td>
                     <td>{{ $dlv->vendor?->name ?? '-' }}</td>
-                    <td class="text-center">{{ $dlv->delivery_date->format('d/m/Y') }}</td>
+                    <td class="text-center">{{ $dlv->delivery_date?->format('d/m/Y') ?? '-' }}</td>
                     <td class="text-right">{{ number_format($sent, 2, ',', '.') }}</td>
                     <td class="text-right text-bold">{{ number_format($received, 2, ',', '.') }}</td>
                     <td class="text-center">

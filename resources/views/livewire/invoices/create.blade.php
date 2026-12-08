@@ -28,7 +28,7 @@
                         :options="$availablePos->map(fn ($p) => [
                             'value' => $p->id,
                             'label' => $p->po_number,
-                            'sublabel' => $p->vendor->name . ' (PO Tgl: ' . $p->po_date->format('d/m/Y') . ')',
+                            'sublabel' => ($p->vendor?->name ?? '-') . ' (PO Tgl: ' . ($p->po_date?->format('d/m/Y') ?? '-') . ')',
                         ])->values()->all()"
                     />
                     @error('purchase_order_id') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
@@ -81,19 +81,19 @@
                 <div class="space-y-4">
                     @foreach ($eligibleDeliveryItems as $deliveryId => $groupItems)
                         @php
-                            $deliv = $groupItems->first()->delivery;
+                            $deliv = $groupItems->first()?->delivery;
                         @endphp
                         <div class="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-zinc-50/40 dark:bg-zinc-800/20">
                             <div class="px-4 py-2.5 bg-zinc-100/80 dark:bg-zinc-800/60 flex items-center justify-between border-b border-zinc-200/60 dark:border-zinc-800">
                                 <div class="flex items-center gap-2">
-                                    <span class="font-bold text-xs text-blue-700 dark:text-blue-400 font-mono">{{ $deliv->code }}</span>
-                                    @if ($deliv->vendor_do_number)
+                                    <span class="font-bold text-xs text-blue-700 dark:text-blue-400 font-mono">{{ $deliv?->code ?? '-' }}</span>
+                                    @if ($deliv?->vendor_do_number)
                                         <span class="text-xs text-zinc-500">(DO Vendor: {{ $deliv->vendor_do_number }})</span>
                                     @endif
-                                    <span class="text-xs text-zinc-400">&bull; {{ $deliv->delivery_date->format('d M Y') }}</span>
+                                    <span class="text-xs text-zinc-400">&bull; {{ $deliv?->delivery_date?->format('d M Y') ?? '-' }}</span>
                                 </div>
-                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $deliv->isConfirmed() ? 'text-green-700 bg-green-100' : 'text-amber-700 bg-amber-100' }}">
-                                    {{ $deliv->isConfirmed() ? '✓ Terkonfirmasi SPV' : 'Menunggu Konfirmasi SPV' }}
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $deliv?->isConfirmed() ? 'text-green-700 bg-green-100' : 'text-amber-700 bg-amber-100' }}">
+                                    {{ $deliv?->isConfirmed() ? '✓ Terkonfirmasi SPV' : 'Menunggu Konfirmasi SPV' }}
                                 </span>
                             </div>
 
@@ -101,14 +101,15 @@
                                 @foreach ($groupItems as $item)
                                     @php
                                         $qty = $item->qty_received ?? $item->qty_sent;
-                                        $lineAmount = (int) round($qty * $item->poItem->unit_price);
+                                        $unitPrice = (int) ($item->poItem?->unit_price ?? 0);
+                                        $lineAmount = (int) round($qty * $unitPrice);
                                     @endphp
                                     <label class="px-4 py-3 flex items-center justify-between hover:bg-white dark:hover:bg-zinc-800/40 cursor-pointer transition">
                                         <div class="flex items-center gap-3">
                                             <input type="checkbox" value="{{ $item->id }}" wire:model.live="selected_item_ids" class="rounded border-zinc-300 text-blue-600 focus:ring-blue-500">
                                             <div>
                                                 <div class="font-semibold text-sm text-zinc-900 dark:text-zinc-100">
-                                                    {{ $item->poItem->item_name }}
+                                                    {{ $item->poItem?->item_name ?? '-' }}
                                                 </div>
                                                 <div class="text-xs text-zinc-400 flex items-center gap-2">
                                                     @if ($item->training_name)
@@ -123,7 +124,7 @@
 
                                         <div class="text-right">
                                             <div class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                                                {{ number_format($qty, 0, ',', '.') }} {{ $item->poItem->unit }} &times; Rp {{ number_format($item->poItem->unit_price, 0, ',', '.') }}
+                                                {{ number_format($qty, 0, ',', '.') }} {{ $item->poItem?->unit ?? '' }} &times; Rp {{ number_format($unitPrice, 0, ',', '.') }}
                                             </div>
                                             <div class="text-sm font-bold text-blue-600 dark:text-blue-400">
                                                 Rp {{ number_format($lineAmount, 0, ',', '.') }}

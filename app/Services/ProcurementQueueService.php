@@ -107,6 +107,7 @@ class ProcurementQueueService
             ])
             ->latest('po_date')
             ->latest('id')
+            ->when($limit, fn ($q) => $q->take($limit))
             ->get()
             ->map(function (PurchaseOrder $po): array {
                 $unbilledItems = $po->deliveries->flatMap->deliveryItems;
@@ -132,7 +133,7 @@ class ProcurementQueueService
             })
             ->values();
 
-        return $limit ? $pos->take($limit) : $pos;
+        return $pos;
     }
 
     /**

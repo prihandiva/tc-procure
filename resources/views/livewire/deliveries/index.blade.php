@@ -56,7 +56,7 @@
                     <a href="{{ route('deliveries.show', $pendingDeliv) }}" wire:navigate class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-800/70 hover:border-amber-400 text-xs transition shadow-2xs">
                         <span class="font-mono font-bold text-amber-700 dark:text-amber-300">{{ $pendingDeliv->code }}</span>
                         <span class="text-slate-400">&bull;</span>
-                        <span class="font-medium text-slate-700 dark:text-zinc-200 truncate max-w-[140px]">{{ $pendingDeliv->vendor->name }}</span>
+                        <span class="font-medium text-slate-700 dark:text-zinc-200 truncate max-w-[140px]">{{ $pendingDeliv->vendor?->name ?? '-' }}</span>
                         <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">Verifikasi &rarr;</span>
                     </a>
                 @endforeach
@@ -107,13 +107,13 @@
                                 @endif
                             </div>
                             @if (! $isVendor)
-                                <div class="text-[11px] font-medium text-slate-600 dark:text-zinc-300 truncate">{{ $po->vendor->name }}</div>
+                                <div class="text-[11px] font-medium text-slate-600 dark:text-zinc-300 truncate">{{ $po->vendor?->name ?? '-' }}</div>
                             @endif
                             <div class="text-[11px] text-slate-400">
                                 Sisa Kuota: <strong class="text-emerald-600 dark:text-emerald-400">{{ number_format($po->total_qty_remaining, 0, ',', '.') }}</strong>
                                 <span>/ {{ number_format($po->total_qty_ordered, 0, ',', '.') }}</span>
                                 <span class="mx-1">&bull;</span>
-                                <span>{{ $po->po_date->format('d M Y') }}</span>
+                                <span>{{ $po->po_date?->format('d M Y') ?? '-' }}</span>
                             </div>
                         </div>
 
@@ -214,14 +214,18 @@
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <a href="{{ route('purchase-orders.show', $deliv->purchaseOrder) }}" wire:navigate class="hover:underline font-semibold text-slate-800 dark:text-zinc-200">
-                                    {{ $deliv->purchaseOrder->po_number }}
-                                </a>
+                                @if ($deliv->purchaseOrder)
+                                    <a href="{{ route('purchase-orders.show', $deliv->purchaseOrder) }}" wire:navigate class="hover:underline font-semibold text-slate-800 dark:text-zinc-200">
+                                        {{ $deliv->purchaseOrder->po_number }}
+                                    </a>
+                                @else
+                                    <span class="text-slate-400">-</span>
+                                @endif
                             </td>
                             @if (! $isVendor)
-                                <td class="px-6 py-4 font-semibold text-slate-800 dark:text-zinc-200">{{ $deliv->vendor->name }}</td>
+                                <td class="px-6 py-4 font-semibold text-slate-800 dark:text-zinc-200">{{ $deliv->vendor?->name ?? '-' }}</td>
                             @endif
-                            <td class="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">{{ $deliv->delivery_date->format('d M Y') }}</td>
+                            <td class="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">{{ $deliv->delivery_date?->format('d M Y') ?? '-' }}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-slate-600 dark:text-zinc-400">{{ $deliv->vendor_do_number ?: '-' }}</td>
                             <td class="px-6 py-4 text-center">
                                 <div class="text-xs font-bold">

@@ -28,7 +28,7 @@
                         :options="$availablePos->map(fn ($p) => [
                             'value' => $p->id,
                             'label' => $p->po_number . ($p->type->value === 'non_po' ? ' (Non-PO)' : ''),
-                            'sublabel' => $p->vendor->name . ' • Sisa Kuota: ' . number_format($p->total_qty_remaining, 0, ',', '.'),
+                            'sublabel' => ($p->vendor?->name ?? '-') . ' • Sisa Kuota: ' . number_format($p->total_qty_remaining, 0, ',', '.'),
                         ])->values()->all()"
                     />
                     @error('purchase_order_id') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
@@ -115,6 +115,7 @@
                                         Nama Training (Opsional)
                                     </label>
                                     <input type="text" wire:model="items.{{ $index }}.training_name" placeholder="contoh: Safety Induction, Basic Ops..." class="w-full px-3 py-1.5 text-sm border border-zinc-300 rounded dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    @error("items.{$index}.training_name") <span class="text-[10px] text-red-600">{{ $message }}</span> @enderror
                                 </div>
 
                                 <div>
@@ -122,6 +123,7 @@
                                         Tanggal Diperlukan (Opsional)
                                     </label>
                                     <input type="date" wire:model="items.{{ $index }}.needed_date" class="w-full px-3 py-1.5 text-sm border border-zinc-300 rounded dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    @error("items.{$index}.needed_date") <span class="text-[10px] text-red-600">{{ $message }}</span> @enderror
                                 </div>
 
                                 <div>
@@ -129,6 +131,7 @@
                                         Rincian Varian / Rasa (Opsional)
                                     </label>
                                     <input type="text" wire:model="items.{{ $index }}.variant_note" placeholder="contoh: 12 lontong, 12 pudding, 12 bolen..." class="w-full px-3 py-1.5 text-sm border border-zinc-300 rounded dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    @error("items.{$index}.variant_note") <span class="text-[10px] text-red-600">{{ $message }}</span> @enderror
                                 </div>
                             </div>
                         </div>

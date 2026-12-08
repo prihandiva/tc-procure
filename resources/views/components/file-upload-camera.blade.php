@@ -128,17 +128,20 @@
                 </div>
             @else
                 <!-- PDF / Generic File Card -->
+                @php
+                    $extBadge = strtoupper(pathinfo((string) $fileName, PATHINFO_EXTENSION) ?: 'FILE');
+                @endphp
                 <div class="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/40 flex items-center justify-between">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/60 font-black text-xs">
-                            PDF
+                            {{ \Illuminate\Support\Str::limit($extBadge, 5, '') }}
                         </div>
                         <div class="min-w-0">
                             <div class="font-bold text-sm text-slate-900 dark:text-white truncate">
                                 {{ $fileName }}
                             </div>
                             <div class="text-xs text-slate-400">
-                                {{ $fileSize ?? 'Dokumen PDF' }} &bull; Siap dilampirkan
+                                {{ $fileSize ?? 'Berkas Terlampir' }} &bull; Siap dilampirkan
                             </div>
                         </div>
                     </div>

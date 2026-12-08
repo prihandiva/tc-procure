@@ -113,9 +113,9 @@
                                 <div class="text-[11px] text-slate-400">{{ $po->po_items_count ?? $po->poItems->count() }} jenis item barang</div>
                             </td>
                             @if (! $isVendor)
-                                <td class="px-6 py-4 font-semibold text-slate-800 dark:text-zinc-200">{{ $po->vendor->name }}</td>
+                                <td class="px-6 py-4 font-semibold text-slate-800 dark:text-zinc-200">{{ $po->vendor?->name ?? '-' }}</td>
                             @endif
-                            <td class="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">{{ $po->po_date->format('d M Y') }}</td>
+                            <td class="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">{{ $po->po_date?->format('d M Y') ?? '-' }}</td>
                             <td class="px-6 py-4 text-center">
                                 <div class="text-xs font-semibold">
                                     <span class="text-emerald-600 dark:text-emerald-400 font-bold">{{ number_format($po->total_qty_delivered, 0, ',', '.') }}</span>

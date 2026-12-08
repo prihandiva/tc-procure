@@ -1,28 +1,5 @@
 <x-layouts::auth :title="__('Masuk ke Sistem')">
-    <div x-data="{
-        fillAccount(username, pass = 'password') {
-            const userInput = document.querySelector('input[name=email]');
-            const passInput = document.querySelector('input[name=password]');
-            if (userInput) {
-                userInput.value = username;
-                userInput.dispatchEvent(new Event('input', { bubbles: true }));
-                userInput.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-            if (passInput) {
-                passInput.value = pass;
-                passInput.dispatchEvent(new Event('input', { bubbles: true }));
-                passInput.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-            if (window.sweetToast) {
-                window.sweetToast({
-                    type: 'info',
-                    title: 'Akun Terisi Otomatis',
-                    message: 'Username `' + username + '` dan kata sandi telah dimasukkan ke formulir.',
-                    duration: 2500
-                });
-            }
-        }
-    }" class="w-full space-y-6">
+    <div class="w-full space-y-6">
 
         <!-- Card Container -->
         <div class="rounded-3xl bg-white/95 dark:bg-zinc-900/95 border border-slate-200/80 dark:border-zinc-800 p-6 sm:p-8 shadow-xl shadow-slate-200/40 dark:shadow-none space-y-6 backdrop-blur-xl">
@@ -39,48 +16,6 @@
                     Sistem Kontrak PO, Penerimaan Fisik Surat Jalan (DO), dan Verifikasi Tagihan Training Center.
                 </p>
             </div>
-
-            @if (app()->environment('local'))
-                <!-- 1-Click Demo Accounts Quick Selector (Local Environment Only) -->
-                <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-800/40 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <span class="font-bold text-slate-700 dark:text-zinc-300 text-[11px] uppercase tracking-wider flex items-center gap-1.5">
-                            <flux:icon icon="bolt" class="size-3.5 text-amber-500" />
-                            Pilih Akun Demo (1-Klik)
-                        </span>
-                        <span class="text-[10px] text-slate-400">Password: <strong class="text-slate-700 dark:text-zinc-300 font-mono">password</strong></span>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-2">
-                        <button
-                            type="button"
-                            @click="fillAccount('superadmin')"
-                            class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
-                        >
-                            <span class="font-black text-xs text-indigo-600 dark:text-indigo-400 group-hover:scale-105 transition transform">superadmin</span>
-                            <span class="text-[9px] text-slate-400 font-medium">Super Admin</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="fillAccount('tc')"
-                            class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
-                        >
-                            <span class="font-black text-xs text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition transform">tc</span>
-                            <span class="text-[9px] text-slate-400 font-medium">SPV TC</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="fillAccount('vendor')"
-                            class="group flex flex-col items-center justify-center p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700/80 hover:border-amber-500 dark:hover:border-amber-500 shadow-2xs hover:shadow-xs transition text-center cursor-pointer"
-                        >
-                            <span class="font-black text-xs text-amber-600 dark:text-amber-400 group-hover:scale-105 transition transform">vendor</span>
-                            <span class="text-[9px] text-slate-400 font-medium">Rekanan</span>
-                        </button>
-                    </div>
-                </div>
-            @endif
 
             <!-- Session Status / Notification -->
             <x-auth-session-status class="text-center" :status="session('status')" />
@@ -104,7 +39,7 @@
                             required
                             autofocus
                             autocomplete="username"
-                            placeholder="superadmin / tc / vendor"
+                            placeholder="Masukkan username atau email"
                             class="w-full"
                         />
                     </div>

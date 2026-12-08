@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\ReportExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReportExportController extends Controller
@@ -20,7 +21,7 @@ class ReportExportController extends Controller
     public function export(Request $request): Response
     {
         $validated = $request->validate([
-            'report_type' => 'required|string|in:po,deliveries,invoices,postings,vendor_balances',
+            'report_type' => 'required|string|in:po,deliveries,invoices,vendor_balances',
             'format' => 'required|string|in:excel,pdf',
             'date_from' => 'nullable|date',
             'date_to' => 'nullable|date|after_or_equal:date_from',
@@ -42,10 +43,21 @@ class ReportExportController extends Controller
             'status' => $validated['status'] ?? null,
         ];
 
-        if ($format === 'excel') {
-            return $this->reportExportService->generateExcel($reportType, $filters, $user);
-        }
+        try {
+            if ($format === 'excel') {
+                return $this->reportExportService->generateExcel($reportType, $filters, $user);
+            }
 
-        return $this->reportExportService->generatePdf($reportType, $filters, $user, $inline);
+            return $this->reportExportService->generatePdf($reportType, $filters, $user, $inline);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengekspor laporan.', [
+                'report_type' => $reportType,
+                'format' => $format,
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            abort(500, 'Terjadi kendala saat menyiapkan berkas laporan. Silakan coba kembali atau perkecil rentang tanggal.');
+        }
     }
 }

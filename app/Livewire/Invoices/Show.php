@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use App\Services\TransactionEmailService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -96,7 +97,7 @@ class Show extends Component
             return $lockedInvoice;
         });
 
-        $this->loadInvoiceRelations($approved->fresh());
+        $this->loadInvoiceRelations($approved->fresh() ?? $this->invoice);
         app(TransactionEmailService::class)->notifyInvoiceApproved($this->invoice, Auth::user());
 
         session()->flash('success', "Tagihan {$this->invoice->invoice_number} berhasil disetujui (3-Way Match terverifikasi) dan siap dibayarkan.");
@@ -142,7 +143,7 @@ class Show extends Component
         });
 
         $this->showRejectModal = false;
-        $this->loadInvoiceRelations($rejected->fresh());
+        $this->loadInvoiceRelations($rejected->fresh() ?? $this->invoice);
         app(TransactionEmailService::class)->notifyInvoiceRejected($this->invoice, Auth::user());
 
         session()->flash('success', "Tagihan {$this->invoice->invoice_number} ditolak. Baris pengiriman telah dilepas sehingga vendor dapat merevisi tagihan.");
@@ -164,6 +165,7 @@ class Show extends Component
 
     public function payFullAmount(): void
     {
+        Gate::authorize('pay', $this->invoice);
         $this->pay_amount = $this->invoice->remaining_amount;
     }
 
@@ -190,95 +192,91 @@ class Show extends Component
         ]);
 
         $amount = (int) $this->pay_amount;
+        $storedPaths = [];
 
-        [$paidInvoice, $payment] = DB::transaction(function () use ($amount) {
-            $lockedInvoice = Invoice::where('id', $this->invoice->id)->lockForUpdate()->firstOrFail();
+        try {
+            [$paidInvoice, $payment] = DB::transaction(function () use ($amount, &$storedPaths) {
+                $lockedInvoice = Invoice::where('id', $this->invoice->id)->lockForUpdate()->firstOrFail();
 
-            if (! $lockedInvoice->canBePaid()) {
-                throw ValidationException::withMessages([
-                    'pay_amount' => 'Invoice ini sudah lunas atau statusnya tidak valid untuk dibayar.',
-                ]);
-            }
+                if (! $lockedInvoice->canBePaid()) {
+                    throw ValidationException::withMessages([
+                        'pay_amount' => 'Invoice ini sudah lunas atau statusnya tidak valid untuk dibayar.',
+                    ]);
+                }
 
-            if (! $lockedInvoice->allDeliveriesConfirmed()) {
-                throw ValidationException::withMessages([
-                    'pay_amount' => 'Pembayaran belum dapat dicatat karena masih ada Surat Jalan (DO) pada invoice ini yang belum diverifikasi fisik oleh Tim TC.',
-                ]);
-            }
+                if (! $lockedInvoice->allDeliveriesConfirmed()) {
+                    throw ValidationException::withMessages([
+                        'pay_amount' => 'Pembayaran belum dapat dicatat karena masih ada Surat Jalan (DO) pada invoice ini yang belum diverifikasi fisik oleh Tim TC.',
+                    ]);
+                }
 
-            if ($amount > $lockedInvoice->remaining_amount) {
-                throw ValidationException::withMessages([
-                    'pay_amount' => 'Nominal pembayaran melebihi sisa tagihan saat ini.',
-                ]);
-            }
+                if ($amount > $lockedInvoice->remaining_amount) {
+                    throw ValidationException::withMessages([
+                        'pay_amount' => 'Nominal pembayaran melebihi sisa tagihan saat ini.',
+                    ]);
+                }
 
-            $document = null;
-            if ($this->payment_proof) {
-                $path = $this->payment_proof->store('documents/invoices', 'local');
-                $document = Document::create([
-                    'documentable_type' => Invoice::class,
-                    'documentable_id' => $lockedInvoice->id,
-                    'type' => DocumentType::PAYMENT_PROOF,
-                    'path' => $path,
-                    'original_name' => $this->payment_proof->getClientOriginalName(),
-                    'mime' => $this->payment_proof->getMimeType(),
-                    'size' => $this->payment_proof->getSize(),
-                    'uploaded_by' => Auth::id(),
-                ]);
-            }
+                $document = null;
+                if ($this->payment_proof instanceof UploadedFile) {
+                    $document = Document::storeUploaded($lockedInvoice, $this->payment_proof, DocumentType::PAYMENT_PROOF, 'documents/invoices', Auth::user()?->id, $storedPaths);
+                }
 
-            $payment = InvoicePayment::create([
-                'invoice_id' => $lockedInvoice->id,
-                'amount' => $amount,
-                'payment_date' => $this->payment_date,
-                'reference_number' => trim($this->payment_reference) !== '' ? trim($this->payment_reference) : null,
-                'notes' => $this->payment_notes ? trim($this->payment_notes) : null,
-                'paid_by' => Auth::id(),
-                'document_id' => $document?->id,
-            ]);
-
-            $newPaidAmount = $lockedInvoice->effective_paid_amount + $amount;
-            $newStatus = $newPaidAmount >= $lockedInvoice->total_amount
-                ? InvoiceStatus::PAID
-                : InvoiceStatus::IN_PAYMENT;
-
-            $oldStatus = $lockedInvoice->status->value;
-            $oldPaidAmount = $lockedInvoice->effective_paid_amount;
-
-            $lockedInvoice->update([
-                'paid_amount' => $newPaidAmount,
-                'paid_at' => now(),
-                'status' => $newStatus,
-            ]);
-
-            if ($newStatus === InvoiceStatus::PAID) {
-                $lockedInvoice->purchaseOrder?->markCompletedIfEligible();
-            }
-
-            AuditLog::log(
-                action: $newStatus === InvoiceStatus::PAID ? 'invoice.paid' : 'invoice.partial_paid',
-                auditable: $lockedInvoice,
-                newValues: [
+                $payment = InvoicePayment::create([
+                    'invoice_id' => $lockedInvoice->id,
                     'amount' => $amount,
-                    'paid_amount' => $newPaidAmount,
-                    'status' => $newStatus->value,
                     'payment_date' => $this->payment_date,
-                    'reference_number' => $payment->reference_number,
-                ],
-                oldValues: [
-                    'paid_amount' => $oldPaidAmount,
-                    'status' => $oldStatus,
-                ],
-            );
+                    'reference_number' => trim($this->payment_reference) !== '' ? trim($this->payment_reference) : null,
+                    'notes' => $this->payment_notes ? trim($this->payment_notes) : null,
+                    'paid_by' => Auth::id(),
+                    'document_id' => $document?->id,
+                ]);
 
-            return [$lockedInvoice, $payment];
-        });
+                $newPaidAmount = $lockedInvoice->effective_paid_amount + $amount;
+                $newStatus = $newPaidAmount >= $lockedInvoice->total_amount
+                    ? InvoiceStatus::PAID
+                    : InvoiceStatus::IN_PAYMENT;
+
+                $oldStatus = $lockedInvoice->status->value;
+                $oldPaidAmount = $lockedInvoice->effective_paid_amount;
+
+                $lockedInvoice->update([
+                    'paid_amount' => $newPaidAmount,
+                    'paid_at' => now(),
+                    'status' => $newStatus,
+                ]);
+
+                if ($newStatus === InvoiceStatus::PAID) {
+                    $lockedInvoice->purchaseOrder?->markCompletedIfEligible();
+                }
+
+                AuditLog::log(
+                    action: $newStatus === InvoiceStatus::PAID ? 'invoice.paid' : 'invoice.partial_paid',
+                    auditable: $lockedInvoice,
+                    newValues: [
+                        'amount' => $amount,
+                        'paid_amount' => $newPaidAmount,
+                        'status' => $newStatus->value,
+                        'payment_date' => $this->payment_date,
+                        'reference_number' => $payment->reference_number,
+                    ],
+                    oldValues: [
+                        'paid_amount' => $oldPaidAmount,
+                        'status' => $oldStatus,
+                    ],
+                );
+
+                return [$lockedInvoice, $payment];
+            });
+        } catch (\Throwable $e) {
+            Document::cleanupStoredFiles($storedPaths);
+            throw $e;
+        }
 
         $this->showPayModal = false;
         $this->payment_reference = '';
         $this->payment_notes = '';
         $this->payment_proof = null;
-        $this->loadInvoiceRelations($paidInvoice->fresh());
+        $this->loadInvoiceRelations($paidInvoice->fresh() ?? $this->invoice);
         $this->pay_amount = $this->invoice->remaining_amount;
 
         app(TransactionEmailService::class)->notifyInvoicePaid($this->invoice, $payment, Auth::user());

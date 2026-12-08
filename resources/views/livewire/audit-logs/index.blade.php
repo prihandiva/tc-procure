@@ -97,7 +97,7 @@
                                     {{ $log->action }}
                                 </span>
                                 <div class="text-[11px] font-mono text-slate-500 mt-1">
-                                    {{ class_basename($log->auditable_type) }} #{{ $log->auditable_id }}
+                                    {{ class_basename((string) ($log->auditable_type ?? 'Model')) }} #{{ $log->auditable_id ?? '-' }}
                                 </div>
                             </td>
                             <td class="px-5 py-3.5 max-w-md">

@@ -1,7 +1,15 @@
 <div class="space-y-6 pb-12 w-full max-w-full min-w-0" x-data="{
     activeTab: @entangle('tab'),
-    searchQuery: @entangle('search'),
+    searchQuery: '',
     openFaq: null,
+    hasSearch() {
+        return (this.searchQuery || '').trim().length > 0;
+    },
+    matchesSearch(el) {
+        const q = (this.searchQuery || '').trim().toLowerCase();
+        if (!q) return true;
+        return (el.innerText || el.textContent || '').toLowerCase().includes(q);
+    },
     toggleFaq(id) {
         this.openFaq = this.openFaq === id ? null : id;
     }
@@ -46,8 +54,18 @@
                         type="text"
                         x-model="searchQuery"
                         placeholder="Cari topik bantuan / FAQ..."
-                        class="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl bg-white/10 text-white placeholder-indigo-200/60 border border-white/20 focus:outline-hidden focus:ring-2 focus:ring-indigo-400 focus:bg-white/15 transition backdrop-blur-md"
+                        class="w-full pl-10 pr-8 py-2.5 text-xs sm:text-sm rounded-xl bg-white/10 text-white placeholder-indigo-200/60 border border-white/20 focus:outline-hidden focus:ring-2 focus:ring-indigo-400 focus:bg-white/15 transition backdrop-blur-md"
                     />
+                    <button
+                        type="button"
+                        x-show="hasSearch()"
+                        x-cloak
+                        @click="searchQuery = ''"
+                        title="Hapus pencarian"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-indigo-200/80 hover:text-white cursor-pointer"
+                    >
+                        <flux:icon icon="x-mark" class="size-4" />
+                    </button>
                 </div>
                 <div class="flex items-center gap-2">
                     <button
@@ -116,12 +134,17 @@
         </div>
     </div>
 
+    <div x-show="hasSearch()" x-cloak class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800 dark:bg-indigo-950/40 dark:border-indigo-800/60 dark:text-indigo-200">
+        <span>Menampilkan topik yang cocok dengan <strong x-text="searchQuery"></strong> di seluruh panduan.</span>
+        <button type="button" @click="searchQuery = ''" class="font-bold underline cursor-pointer shrink-0">Reset</button>
+    </div>
+
     <!-- ========================================== -->
     <!-- TAB 1: ALUR PENGADAAN (END-TO-END FLOW)     -->
     <!-- ========================================== -->
-    <div x-show="activeTab === 'flow'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-6">
+    <div x-show="(activeTab === 'flow' || hasSearch()) && matchesSearch($el)" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-6">
         <!-- Overview Banner -->
-        <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-4">
+        <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-4">
             <div class="flex items-center justify-between flex-wrap gap-4">
                 <div>
                     <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -270,7 +293,7 @@
         </div>
 
         <!-- Skenario Penyimpangan & Exception Handling -->
-        <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-4">
+        <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-4">
             <div class="border-b border-slate-100 dark:border-zinc-800 pb-3">
                 <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
                     <flux:icon icon="exclamation-triangle" class="size-5 text-amber-500" />
@@ -324,7 +347,7 @@
         </div>
 
         <!-- Toleransi 3-Way Match & Sistem Jatuh Tempo Overdue -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div x-show="matchesSearch($el)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <!-- Card Toleransi 3-Way Match -->
             <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-2">
@@ -362,7 +385,7 @@
         </div>
 
         <!-- Role Responsibility Matrix (Tabel Tanggung Jawab) -->
-        <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs">
+        <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs">
             <h3 class="font-bold text-slate-900 dark:text-white text-base mb-4 flex items-center gap-2">
                 <flux:icon icon="table-cells" class="size-5 text-indigo-600 dark:text-indigo-400" />
                 Matriks Hak Akses & Pembagian Tanggung Jawab
@@ -428,7 +451,7 @@
     <!-- ========================================== -->
     <!-- TAB 2: PANDUAN TIM TC                       -->
     <!-- ========================================== -->
-    <div x-show="activeTab === 'tc'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-6">
+    <div x-show="(activeTab === 'tc' || hasSearch()) && matchesSearch($el)" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-6">
         <!-- Subheader -->
         <div class="bg-indigo-50/80 dark:bg-indigo-950/40 p-4 rounded-xl border border-indigo-200 dark:border-indigo-900/50 flex items-start gap-3">
             <div class="p-2 rounded-lg bg-indigo-600 text-white shrink-0 mt-0.5">
@@ -445,7 +468,7 @@
         <!-- Step-by-Step TC Modules -->
         <div class="space-y-4">
             <!-- Modul 1: PO -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-bold text-xs">1</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Cara Menerbitkan & Mengelola Purchase Order (PO)</h3>
@@ -462,7 +485,7 @@
             </div>
 
             <!-- Modul 2: Konfirmasi DO -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-bold text-xs">2</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Cara Verifikasi Fisik & Konfirmasi Surat Jalan (DO)</h3>
@@ -482,7 +505,7 @@
             </div>
 
             <!-- Modul 3: 3-Way Match & Invoice -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-bold text-xs">3</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Pemeriksaan Otomatis 3-Way Match & Persetujuan Tagihan</h3>
@@ -502,7 +525,7 @@
             </div>
 
             <!-- Modul 4: Pembayaran Invoice oleh SPV -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-bold text-xs">4</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Pembayaran Invoice oleh SPV (Lunas / Sebagian)</h3>
@@ -520,7 +543,7 @@
     <!-- ========================================== -->
     <!-- TAB 3: PANDUAN VENDOR (REKANAN KATERING)   -->
     <!-- ========================================== -->
-    <div x-show="activeTab === 'vendor'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-6">
+    <div x-show="(activeTab === 'vendor' || hasSearch()) && matchesSearch($el)" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-6">
         <!-- Subheader -->
         <div class="bg-emerald-50/80 dark:bg-emerald-950/40 p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/50 flex items-start gap-3">
             <div class="p-2 rounded-lg bg-emerald-600 text-white shrink-0 mt-0.5">
@@ -537,7 +560,7 @@
         <!-- Step-by-Step Vendor Modules -->
         <div class="space-y-4">
             <!-- Modul 1: Cek Kuota & Konfirmasi PO -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-xs">1</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Mengecek Kuota PO Aktif Sebelum Memasak / Mengantar</h3>
@@ -558,7 +581,7 @@
             </div>
 
             <!-- Modul 2: Buat DO & Kamera -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-xs">2</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Membuat Surat Jalan (DO) & Memotret Bukti Fisik</h3>
@@ -581,7 +604,7 @@
             </div>
 
             <!-- Modul 3: Ajukan Invoice -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-xs">3</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Mengajukan Tagihan / Invoice & Ketentuan Jatuh Tempo</h3>
@@ -599,7 +622,7 @@
             </div>
 
             <!-- Modul 4: Pantau Pembayaran -->
-            <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs space-y-3">
                 <div class="flex items-center gap-3">
                     <span class="flex size-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-xs">4</span>
                     <h3 class="font-bold text-slate-900 dark:text-white text-base">Melacak Status Pembayaran & Mengunduh Bukti SAP</h3>
@@ -633,7 +656,7 @@
     <!-- ========================================== -->
     <!-- TAB 4: FAQ & SOLUSI KENDALA               -->
     <!-- ========================================== -->
-    <div x-show="activeTab === 'faq'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-4">
+    <div x-show="(activeTab === 'faq' || hasSearch()) && matchesSearch($el)" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" class="space-y-4">
         <!-- Subheader -->
         <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-slate-200 dark:border-zinc-800 shadow-xs">
             <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
@@ -648,7 +671,7 @@
         <!-- FAQ Items (Accordion Style) -->
         <div class="space-y-3">
             <!-- FAQ 1 -->
-            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
                 <button
                     type="button"
                     @click="toggleFaq(1)"
@@ -667,7 +690,7 @@
             </div>
 
             <!-- FAQ 2 -->
-            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
                 <button
                     type="button"
                     @click="toggleFaq(2)"
@@ -686,7 +709,7 @@
             </div>
 
             <!-- FAQ 3 -->
-            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
                 <button
                     type="button"
                     @click="toggleFaq(3)"
@@ -705,7 +728,7 @@
             </div>
 
             <!-- FAQ 4 -->
-            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
                 <button
                     type="button"
                     @click="toggleFaq(4)"
@@ -723,7 +746,7 @@
             </div>
 
             <!-- FAQ 5 -->
-            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
                 <button
                     type="button"
                     @click="toggleFaq(5)"
@@ -742,7 +765,7 @@
             </div>
 
             <!-- FAQ 6 -->
-            <div class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
+            <div x-show="matchesSearch($el)" class="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-xs overflow-hidden">
                 <button
                     type="button"
                     @click="toggleFaq(6)"

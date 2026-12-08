@@ -21,8 +21,13 @@ class VendorScope implements Scope
     public function apply(Builder $builder, Model $model): void
     {
         $user = Auth::user();
-        if ($user instanceof User && $user->isVendor() && $user->vendor_id) {
-            $builder->where($model->getTable().'.vendor_id', $user->vendor_id);
+        if ($user instanceof User && $user->isVendor()) {
+            if ($user->vendor_id) {
+                $builder->where($model->getTable().'.vendor_id', $user->vendor_id);
+            } else {
+                // Fail-closed: vendor user without assigned vendor_id must not see any records
+                $builder->whereRaw('1 = 0');
+            }
         }
     }
 }

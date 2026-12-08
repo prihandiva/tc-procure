@@ -3,7 +3,6 @@
     'triggerClass' => null,
     'wrapperClass' => null,
     'buttonLabel' => 'Ekspor Laporan',
-    'showTrigger' => true,
 ])
 
 @php
@@ -21,15 +20,6 @@
         vendorId: '{{ $isVendor ? $user->vendor_id : 'all' }}',
         status: 'all',
         isVendor: {{ $isVendor ? 'true' : 'false' }},
-
-        init() {
-            window.addEventListener('open-export-modal', (e) => {
-                if (e.detail && e.detail.type) {
-                    this.reportType = e.detail.type;
-                }
-                this.open = true;
-            });
-        },
 
         setDateShortcut(period) {
             const now = new Date();
@@ -65,6 +55,9 @@
         },
 
         submitExport(format, inline = false) {
+            if (this.dateFrom && this.dateTo && this.dateTo < this.dateFrom) {
+                return;
+            }
             this.$refs.exportFormat.value = format;
             this.$refs.exportInline.value = inline ? '1' : '0';
             this.$refs.exportForm.target = inline ? '_blank' : '_self';
@@ -76,18 +69,16 @@
     }"
     class="{{ $wrapperClass ?? 'inline-block' }}"
 >
-    <!-- Optional Trigger Button -->
-    @if ($showTrigger)
-        <button
-            type="button"
-            @click="open = true"
-            class="{{ $triggerClass ?? 'w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-zinc-700/60 shadow-2xs transition transform active:scale-95 cursor-pointer whitespace-nowrap' }}"
-            title="Buka Menu Ekspor Laporan Excel / PDF"
-        >
-            <flux:icon icon="arrow-down-tray" class="size-4 text-indigo-600 dark:text-indigo-400" />
-            <span>{{ $buttonLabel }}</span>
-        </button>
-    @endif
+    <!-- Trigger Button -->
+    <button
+        type="button"
+        @click="open = true"
+        class="{{ $triggerClass ?? 'w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-zinc-700/60 shadow-2xs transition transform active:scale-95 cursor-pointer whitespace-nowrap' }}"
+        title="Buka Menu Ekspor Laporan Excel / PDF"
+    >
+        <flux:icon icon="arrow-down-tray" class="size-4 text-indigo-600 dark:text-indigo-400" />
+        <span>{{ $buttonLabel }}</span>
+    </button>
 
     <!-- Modal Dialog Backdrop -->
     <template x-teleport="body">

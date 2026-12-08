@@ -101,6 +101,16 @@ class Index extends Component
             $this->vendor_id = (string) $user->vendor_id;
         }
 
+        if (! in_array($this->reportType, ['po', 'deliveries', 'invoices', 'vendor_balances'], true)) {
+            $this->reportType = 'po';
+        }
+
+        $dateRangeInvalid = $this->date_from !== ''
+            && $this->date_to !== ''
+            && strtotime($this->date_from) !== false
+            && strtotime($this->date_to) !== false
+            && $this->date_to < $this->date_from;
+
         $filters = [
             'date_from' => $this->date_from ?: null,
             'date_to' => $this->date_to ?: null,
@@ -147,7 +157,9 @@ class Index extends Component
             ['path' => request()->url(), 'pageName' => 'page']
         );
 
-        $vendors = $isVendor ? collect([$user->vendor]) : Vendor::active()->orderBy('name')->get();
+        $vendors = $isVendor
+            ? collect($user->vendor ? [$user->vendor] : [])
+            : Vendor::active()->orderBy('name')->get();
 
         return view('livewire.reports.index', [
             'data' => $data,
@@ -156,6 +168,7 @@ class Index extends Component
             'isVendor' => $isVendor,
             'reportTitle' => $exportService->getReportTitle($this->reportType),
             'filterDesc' => $exportService->getFilterDescription($filters, $user),
+            'dateRangeInvalid' => $dateRangeInvalid,
         ]);
     }
 }

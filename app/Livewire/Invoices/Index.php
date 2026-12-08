@@ -42,6 +42,16 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function updatingDateFrom(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingDateTo(): void
+    {
+        $this->resetPage();
+    }
+
     public function render(ProcurementQueueService $queue): View
     {
         Gate::authorize('viewAny', Invoice::class);

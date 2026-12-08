@@ -8,7 +8,6 @@ use Database\Factories\ItemFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -60,13 +59,5 @@ class Item extends Model
     public function isGoods(): bool
     {
         return $this->type === ItemType::GOODS;
-    }
-
-    /**
-     * @return HasMany<PoItem, $this>
-     */
-    public function poItems(): HasMany
-    {
-        return $this->hasMany(PoItem::class);
     }
 }

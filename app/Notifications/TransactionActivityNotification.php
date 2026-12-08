@@ -6,10 +6,16 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Log;
 
 class TransactionActivityNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [60, 300];
 
     /**
      * @param  array<int, string>  $lines
@@ -61,5 +67,14 @@ class TransactionActivityNotification extends Notification implements ShouldQueu
         }
 
         return $mail->salutation("Salam,\nTim Pengadaan TC-Procure");
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        Log::error('Gagal memproses pengiriman notifikasi email pada queue.', [
+            'event_type' => $this->eventType,
+            'subject' => $this->subjectLine,
+            'error' => $exception->getMessage(),
+        ]);
     }
 }

@@ -10,9 +10,11 @@ use App\Models\Document;
 use App\Models\Invoice;
 use App\Models\PurchaseOrder;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -55,22 +57,29 @@ class Show extends Component
             'document_type' => 'required|in:po,other',
         ]);
 
-        $path = $this->new_document->store('documents/po', 'local');
+        $storedPaths = [];
 
-        Document::create([
-            'documentable_type' => PurchaseOrder::class,
-            'documentable_id' => $this->purchaseOrder->id,
-            'type' => DocumentType::from($this->document_type),
-            'path' => $path,
-            'original_name' => $this->new_document->getClientOriginalName(),
-            'mime' => $this->new_document->getMimeType(),
-            'size' => $this->new_document->getSize(),
-            'uploaded_by' => Auth::id(),
-        ]);
+        try {
+            DB::transaction(function () use (&$storedPaths): void {
+                if ($this->new_document instanceof UploadedFile) {
+                    Document::storeUploaded(
+                        $this->purchaseOrder,
+                        $this->new_document,
+                        DocumentType::from($this->document_type),
+                        'documents/po',
+                        Auth::user()?->id,
+                        $storedPaths
+                    );
 
-        AuditLog::log('document_uploaded', $this->purchaseOrder, [
-            'file_name' => $this->new_document->getClientOriginalName(),
-        ]);
+                    AuditLog::log('document_uploaded', $this->purchaseOrder, [
+                        'file_name' => $this->new_document->getClientOriginalName(),
+                    ]);
+                }
+            });
+        } catch (\Throwable $e) {
+            Document::cleanupStoredFiles($storedPaths);
+            throw $e;
+        }
 
         $this->reset(['new_document']);
         $this->purchaseOrder->load('documents.uploader');
@@ -116,6 +125,19 @@ class Show extends Component
 
         DB::transaction(function () {
             $lockedPo = PurchaseOrder::where('id', $this->purchaseOrder->id)->lockForUpdate()->firstOrFail();
+
+            if (in_array($lockedPo->status, [PoStatus::CANCELLED, PoStatus::COMPLETED], true)) {
+                throw ValidationException::withMessages([
+                    'cancel_reason' => 'PO ini sudah berstatus Selesai atau Dibatalkan.',
+                ]);
+            }
+
+            if ($lockedPo->deliveries()->where('status', 'confirmed')->exists()) {
+                throw ValidationException::withMessages([
+                    'cancel_reason' => 'PO tidak dapat dibatalkan karena sudah memiliki Surat Jalan (DO) terkonfirmasi.',
+                ]);
+            }
+
             $oldStatus = $lockedPo->status->value;
             $reason = trim($this->cancel_reason);
             $updatedNotes = $lockedPo->notes

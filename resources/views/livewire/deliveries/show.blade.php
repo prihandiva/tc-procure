@@ -45,9 +45,9 @@
                         @endif
                     </span>
                     <span class="text-slate-300 dark:text-zinc-700">&bull;</span>
-                    <span>Vendor: <strong class="text-slate-800 dark:text-zinc-200">{{ $delivery->vendor->name }}</strong></span>
+                    <span>Vendor: <strong class="text-slate-800 dark:text-zinc-200">{{ $delivery->vendor?->name ?? '-' }}</strong></span>
                     <span class="text-slate-300 dark:text-zinc-700">&bull;</span>
-                    <span>Tgl Kirim: <strong class="text-slate-800 dark:text-zinc-200">{{ $delivery->delivery_date->translatedFormat('d F Y') }}</strong></span>
+                    <span>Tgl Kirim: <strong class="text-slate-800 dark:text-zinc-200">{{ $delivery->delivery_date?->translatedFormat('d F Y') ?? '-' }}</strong></span>
                 </p>
             </div>
         </div>
@@ -95,6 +95,12 @@
                     </button>
                 </div>
             </div>
+
+            @error('status')
+                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-300">
+                    {{ $message }}
+                </div>
+            @enderror
         </div>
     @endif
 
@@ -126,7 +132,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
-                            @foreach ($delivery->deliveryItems as $item)
+                            @forelse ($delivery->deliveryItems as $item)
                                 @php
                                     $receivedVal = $canConfirm
                                         ? ($receivedQuantities[$item->id] ?? $item->qty_sent)
@@ -135,17 +141,22 @@
                                 @endphp
                                 <tr class="align-top hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
                                     <td class="px-5 py-4 font-bold text-slate-900 dark:text-white">
-                                        {{ $item->poItem->item_name }}
+                                        {{ $item->poItem?->item_name ?? '-' }}
                                     </td>
                                     <td class="px-3 py-4 text-center font-mono text-xs text-slate-500">
-                                        {{ $item->poItem->unit }}
+                                        {{ $item->poItem?->unit ?? '-' }}
                                     </td>
                                     <td class="px-3 py-4 text-center font-semibold text-slate-800 dark:text-zinc-200">
                                         {{ number_format($item->qty_sent, 2, ',', '.') }}
                                     </td>
                                     <td class="px-3 py-4 text-center">
                                         @if ($canConfirm)
-                                            <input type="number" step="0.01" min="0" wire:model.live="receivedQuantities.{{ $item->id }}" class="w-20 px-2.5 py-1.5 text-center text-xs font-bold border border-slate-300 rounded-lg dark:bg-zinc-800 dark:border-zinc-700 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 shadow-2xs">
+                                            <div class="inline-flex flex-col items-center gap-1">
+                                                <input type="number" step="0.01" min="0" wire:model.live="receivedQuantities.{{ $item->id }}" class="w-20 px-2.5 py-1.5 text-center text-xs font-bold border {{ $errors->has("receivedQuantities.{$item->id}") ? 'border-rose-500 ring-1 ring-rose-500' : 'border-slate-300 dark:border-zinc-700' }} rounded-lg dark:bg-zinc-800 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 shadow-2xs">
+                                                @error("receivedQuantities.{$item->id}")
+                                                    <span class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px] text-center">{{ $message }}</span>
+                                                @enderror
+                                            </div>
                                         @else
                                             <span class="font-bold text-sm {{ $item->hasDifference() ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' }}">
                                                 {{ $item->qty_received !== null ? number_format($item->qty_received, 2, ',', '.') : '-' }}
@@ -186,7 +197,13 @@
                                         @endif
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="px-5 py-8 text-center text-xs text-slate-400">
+                                        Belum ada item pengiriman pada Surat Jalan ini.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                         <tfoot class="bg-slate-50/80 dark:bg-zinc-800/60 font-bold text-xs">
                             @php

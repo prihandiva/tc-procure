@@ -34,7 +34,7 @@ class DatabaseSeeder extends Seeder
             ['username' => 'tc'],
             [
                 'email' => 'bliskyway@gmail.com',
-                'name' => 'Supervisor Training Center',
+                'name' => 'Tim Training Center',
                 'role' => UserRole::SPV,
                 'password' => Hash::make('password'),
                 'is_active' => true,

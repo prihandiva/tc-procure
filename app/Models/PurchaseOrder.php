@@ -163,14 +163,6 @@ class PurchaseOrder extends Model
     }
 
     /**
-     * Alias for total_amount_remaining
-     */
-    public function getRemainingAmountAttribute(): int
-    {
-        return $this->total_amount_remaining;
-    }
-
-    /**
      * Total amount of active invoices in Rupiah
      */
     public function getTotalAmountInvoicedAttribute(): int
